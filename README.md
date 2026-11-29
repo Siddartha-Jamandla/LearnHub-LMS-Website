@@ -399,3 +399,13 @@ a guessed password's hash matches through response timing. The check is
 now `hmac.compare_digest(...)` (`hmac` was already imported). Behaviour
 is unchanged otherwise: a correct password still verifies, a wrong one
 still fails, and a malformed stored hash still returns False.
+
+## Daily upgrade — 2026-11-28 (IST): timing-safe OTP comparison
+
+`api_auth_verify_otp` in `backend/app.py` compared the SHA-256 of the
+supplied 6-digit OTP with the stored code hash using plain `!=` — the
+same timing side channel as the password check fixed earlier today. The
+comparison is now `hmac.compare_digest(...)`. Behaviour is unchanged
+otherwise: the correct OTP still verifies, a wrong one still increments
+the attempt counter and returns 401, and the 3-attempt / expiry rules
+are untouched.

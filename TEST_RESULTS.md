@@ -643,3 +643,19 @@ login with the wrong password → 401, login with a near-miss password →
 401, change-password with the correct current password works, with a
 wrong current password → 401, and the source uses `compare_digest` in
 `verify_password` with no remaining `== digest`.
+
+---
+
+## Daily upgrade — 2026-11-28 (IST): timing-safe OTP comparison
+
+The OTP check in `api_auth_verify_otp` compared hex digests with plain
+`!=`. It now uses `hmac.compare_digest`, so a wrong OTP reveals nothing
+about how many characters matched.
+
+Test: scratch-DB smoke test (port 8175,
+`hidden_files/test_learnhub_2026-11-28_item2.py`) — 14 checks: health
+ok, register + request-otp, the correct OTP verifies and issues a token,
+a wrong OTP → 401 and increments attempts, a near-miss OTP → 401, five
+wrong OTPs in a row → 401 each and the 6th attempt → 429 (code locked),
+and the source uses `compare_digest` for the OTP with no remaining
+`!= row["code_hash"]`.

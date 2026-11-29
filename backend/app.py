@@ -4589,7 +4589,8 @@ class LearnHubHandler(BaseHTTPRequestHandler):
             conn.close()
             self._err(400, "OTP expired - request a new one")
             return
-        if hashlib.sha256(otp.encode()).hexdigest() != row["code_hash"]:
+        if not hmac.compare_digest(hashlib.sha256(otp.encode()).hexdigest(),
+                                   row["code_hash"]):
             conn.execute("UPDATE otp_codes SET attempts = attempts + 1 WHERE id = ?",
                          (row["id"],))
             conn.commit()
