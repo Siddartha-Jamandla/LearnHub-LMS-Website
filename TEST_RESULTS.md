@@ -627,3 +627,19 @@ health ok, correct key via `?key=` → 200, correct key via `X-Admin-Key`
 → 200, wrong key → 403, missing key → 403, empty key → 403, near-miss key
 (same length, one char off) → 403, and the source uses `compare_digest`
 with no remaining `== API_SECRET`.
+
+---
+
+## Daily upgrade — 2026-11-28 (IST): timing-safe password comparison
+
+`verify_password` compared SHA-256 hex digests with plain `==`. It now
+uses `hmac.compare_digest`, so the comparison runs in constant time
+regardless of how many characters match.
+
+Test: scratch-DB smoke test (port 8174,
+`hidden_files/test_learnhub_2026-11-28_item1.py`) — 12 checks: health
+ok, register + OTP verify signs a user in (correct password verifies),
+login with the wrong password → 401, login with a near-miss password →
+401, change-password with the correct current password works, with a
+wrong current password → 401, and the source uses `compare_digest` in
+`verify_password` with no remaining `== digest`.

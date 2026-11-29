@@ -419,7 +419,8 @@ def verify_password(password: str, stored: str) -> bool:
         salt, digest = stored.split("$", 1)
     except ValueError:
         return False
-    return hashlib.sha256((salt + password).encode()).hexdigest() == digest
+    return hmac.compare_digest(
+        hashlib.sha256((salt + password).encode()).hexdigest(), digest)
 
 
 def make_token(user_id: int) -> str:

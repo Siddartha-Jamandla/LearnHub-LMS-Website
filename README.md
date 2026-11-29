@@ -389,3 +389,13 @@ The upgrade that turns LearnHub into a full professional LMS — still Python st
 - **New pages**: `dashboard.html`, `learning-paths.html`, `instructors.html` (built only from real `/api/courses` data — no invented bios), `announcements.html`, `help.html`, `terms.html`, `privacy-policy.html`, plus `sitemap.xml` and `robots.txt`.
 - **JS client** (`js/api.js`): `getDashboard`, `getLeaderboard`, `getAnnouncements`, `getLearningPaths`, `getNotes`/`addNote`/`deleteNote`, `bookmarkLesson`/`unbookmarkLesson`/`toggleBookmark`/`getBookmarks`, `getDiscussions`/`postDiscussion`/`replyDiscussion`, `adminAnnouncements`/`adminCreateAnnouncement`/`adminDeleteAnnouncement`, `adminDiscussions`/`adminDeleteDiscussion`.
 - **Gmail-admin** (9 Nov 2026): the account registered with `siddarthajamandla@gmail.com` (`ADMIN_EMAIL` env var, `users.is_admin`) is the site admin — signing in with that Gmail on `admin.html` unlocks every admin section, no admin key needed. Admin endpoints accept either a signed-in admin user's Bearer token or the `?key=API_SECRET` fallback. Register with the admin Gmail first if no such account exists yet.
+
+## Daily upgrade — 2026-11-28 (IST): timing-safe password comparison
+
+`verify_password` in `backend/app.py` compared the freshly computed
+SHA-256 digest with the stored digest using plain `==` — a comparison
+that returns earlier the sooner two strings differ, leaking how much of
+a guessed password's hash matches through response timing. The check is
+now `hmac.compare_digest(...)` (`hmac` was already imported). Behaviour
+is unchanged otherwise: a correct password still verifies, a wrong one
+still fails, and a malformed stored hash still returns False.
