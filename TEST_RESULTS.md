@@ -659,3 +659,24 @@ a wrong OTP → 401 and increments attempts, a near-miss OTP → 401, five
 wrong OTPs in a row → 401 each and the 6th attempt → 429 (code locked),
 and the source uses `compare_digest` for the OTP with no remaining
 `!= row["code_hash"]`.
+
+---
+
+## Daily upgrade — 2026-11-28 (IST): course search treats wildcards literally
+
+Both public search paths interpolated the raw query into `LIKE`
+patterns, so `%`/`_` acted as wildcards — and the personal-notes search
+(`GET /api/me/notes?q=`) did the same. A `_like_escape` helper now
+escapes `\`, `%`, `_` and all three endpoints use `ESCAPE '\'`, making
+searches literal.
+
+Test: scratch-DB smoke test (port 8176,
+`hidden_files/test_learnhub_2026-11-28_item3.py`) — 22 checks: health
+ok, 5 probe courses created via the admin API, search `100%` returns
+only the `100%` course (not the `1000` one) in both `/api/courses` and
+`/api/search`, search with `_` matches literally in both, `C++` still
+finds its course, plain search and category/level filters still work,
+two personal notes created and `GET /api/me/notes?q=100%` returns only
+the literal match, and the source uses `_like_escape` with `ESCAPE` in
+all three search endpoints and no raw `%{search}` / `%{q}%` pattern
+remains.

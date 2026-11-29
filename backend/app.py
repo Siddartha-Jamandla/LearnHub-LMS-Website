@@ -407,6 +407,19 @@ def _positive_int(value):
     return n if n > 0 else None
 
 
+def _like_escape(text: str) -> str:
+    """Escape a user search term for a SQL LIKE pattern.
+
+    `%` and `_` are wildcards in LIKE and backslash is the escape character,
+    so a search for e.g. "100%" would otherwise match every title
+    containing "100" plus anything. Escaping them makes the search
+    literal; callers wrap the result in %...% and add ESCAPE backslash.
+    """
+    return (text.replace("\\", "\\\\")
+                .replace("%", "\\%")
+                .replace("_", "\\_"))
+
+
 # ---------------------------------------------------------------- security
 def hash_password(password: str) -> str:
     salt = secrets.token_hex(16)
@@ -906,8 +919,10 @@ class LearnHubHandler(BaseHTTPRequestHandler):
             clauses.append("level = ?")
             params.append(level)
         if search:
-            clauses.append("(title LIKE ? OR description LIKE ?)")
-            params += [f"%{search}%", f"%{search}%"]
+            clauses.append("(title LIKE ? ESCAPE '\\'"
+                           " OR description LIKE ? ESCAPE '\\')")
+            params += [f"%{_like_escape(search)}%",
+                       f"%{_like_escape(search)}%"]
         where = (" WHERE " + " AND ".join(clauses)) if clauses else ""
         conn = db()
         total = conn.execute(
@@ -4002,10 +4017,14 @@ class LearnHubHandler(BaseHTTPRequestHandler):
             clauses.append("c.price <= ?")
             params.append(max_price)
         if q:
-            clauses.append("(c.title LIKE ? OR c.description LIKE ?"
+            clauses.append("(c.title LIKE ? ESCAPE '\\'"
+                           " OR c.description LIKE ? ESCAPE '\\'"
                            " OR EXISTS (SELECT 1 FROM lessons l"
-                           " WHERE l.course_id = c.id AND l.title LIKE ?))")
-            params += [f"%{q}%", f"%{q}%", f"%{q}%"]
+                           " WHERE l.course_id = c.id"
+                           " AND l.title LIKE ? ESCAPE '\\'))")
+            params += [f"%{_like_escape(q)}%",
+                       f"%{_like_escape(q)}%",
+                       f"%{_like_escape(q)}%"]
         where = (" WHERE " + " AND ".join(clauses)) if clauses else ""
         conn = db()
         total = conn.execute(
@@ -4679,9 +4698,11 @@ class LearnHubHandler(BaseHTTPRequestHandler):
         if q:
             rows = conn.execute(
                 "SELECT * FROM personal_notes WHERE user_id = ?"
-                " AND (title LIKE ? OR body LIKE ?)"
+                " AND (title LIKE ? ESCAPE '\\'"
+                " OR body LIKE ? ESCAPE '\\')"
                 " ORDER BY updated_at DESC, id DESC",
-                (user["id"], f"%{q}%", f"%{q}%")).fetchall()
+                (user["id"], f"%{_like_escape(q)}%",
+                 f"%{_like_escape(q)}%")).fetchall()
         else:
             rows = conn.execute(
                 "SELECT * FROM personal_notes WHERE user_id = ?"

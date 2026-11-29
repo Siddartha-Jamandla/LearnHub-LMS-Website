@@ -409,3 +409,14 @@ comparison is now `hmac.compare_digest(...)`. Behaviour is unchanged
 otherwise: the correct OTP still verifies, a wrong one still increments
 the attempt counter and returns 401, and the 3-attempt / expiry rules
 are untouched.
+
+## Daily upgrade — 2026-11-28 (IST): course search treats wildcards literally
+
+`GET /api/courses` (`api_courses`) and `GET /api/search` (`api_search`)
+built their `LIKE` patterns straight from the user's query, so `%` and
+`_` in a search acted as wildcards — searching for `100%` matched every
+course with `100` in the title plus anything after it. The same applied
+to the personal-notes search (`GET /api/me/notes?q=`). A new
+`_like_escape` helper in `backend/app.py` escapes `\`, `%` and `_`, and
+all three endpoints now use `LIKE ? ESCAPE '\'` with the escaped term,
+so a search matches the literal text typed. Plain searches are unaffected.
