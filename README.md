@@ -420,3 +420,25 @@ to the personal-notes search (`GET /api/me/notes?q=`). A new
 `_like_escape` helper in `backend/app.py` escapes `\`, `%` and `_`, and
 all three endpoints now use `LIKE ? ESCAPE '\'` with the escaped term,
 so a search matches the literal text typed. Plain searches are unaffected.
+## Daily upgrade — 2026-11-30 (IST): admin user search treats wildcards literally
+
+`GET /api/admin/users` (`api_admin_users`) in `backend/app.py` built its
+`LIKE` patterns straight from the admin's query, so `%` and `_` acted as
+wildcards — searching for `100%` matched every user with `100` in their
+name or email plus anything after it, and a bare `%` matched the whole
+user table. The search now reuses the `_like_escape` helper (landed
+29 Nov) and uses `LIKE ? ESCAPE '\'` on both the name and email clauses,
+so an admin search matches the literal text typed. Plain searches are
+unaffected.
+## Daily upgrade — 2026-11-30 (IST): certificate page hides the empty "hours" value
+
+The public certificate view (`certificate.html?code=LH-XXXX`) renders
+from the verification endpoint, which returns no course duration — the
+page passed `duration_hours: null` into `renderCert`, which printed the
+hours part unconditionally, so every publicly shared certificate read
+"Instructor: … |  hours" with a dangling separator and an empty value.
+`renderCert` now shows the "| N hours" part only when the course has a
+known duration over zero. The signed-in `?id=` view (which does return a
+duration) is unchanged. Checked first: the course-details and lesson
+pages already show a "free preview" badge on preview lessons, so that
+gap was already closed.

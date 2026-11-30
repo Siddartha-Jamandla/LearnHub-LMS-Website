@@ -167,14 +167,21 @@
         return;
 
         async function renderCert(cert, shareUrl) {
+            // The public ?code= view passes duration_hours: null (the
+            // verify endpoint returns no duration), so rendering the
+            // "| N hours" part unconditionally left "Instructor: X |
+            // hours" with an empty value. Show it only when known.
+            const hours = (cert.duration_hours != null
+                && Number(cert.duration_hours) > 0)
+                ? ` &nbsp;|&nbsp; ${escapeHtml(String(cert.duration_hours))} hours`
+                : "";
             card.innerHTML = `
                 <h1>Certificate of completion</h1>
                 <p class="sub">This certificate is presented to</p>
                 <p class="name">${escapeHtml(cert.user_name)}</p>
                 <p class="sub">for successfully completing</p>
                 <p class="course">${escapeHtml(cert.course_title)}</p>
-                <p class="sub">Instructor: ${escapeHtml(cert.instructor || "LearnHub")}
-                    &nbsp;|&nbsp; ${escapeHtml(String(cert.duration_hours || ""))} hours</p>
+                <p class="sub">Instructor: ${escapeHtml(cert.instructor || "LearnHub")}${hours}</p>
                 <p class="sub">Issued on ${escapeHtml(String(cert.issued_at || "").slice(0, 10))}</p>
                 <div class="code">${escapeHtml(cert.certificate_code)}</div>
                 <p class="sub" id="examStatus"></p>

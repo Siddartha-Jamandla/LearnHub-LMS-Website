@@ -680,3 +680,38 @@ two personal notes created and `GET /api/me/notes?q=100%` returns only
 the literal match, and the source uses `_like_escape` with `ESCAPE` in
 all three search endpoints and no raw `%{search}` / `%{q}%` pattern
 remains.
+---
+
+## Daily upgrade — 2026-11-30 (IST): admin user search treats wildcards literally
+
+The admin user search (`GET /api/admin/users?q=`) interpolated the raw
+query into `LIKE` patterns, so `%`/`_` acted as wildcards. It now
+escapes them with the shared `_like_escape` helper and `ESCAPE '\'`,
+making admin searches literal.
+
+Test: scratch-DB smoke test (port 8177,
+`hidden_files/test_learnhub_2026-11-30_item1.py`) — 16 checks: health
+ok, 4 probe users registered via the API, search `100%` returns only
+the `100%` user, a bare `%` returns only that user (not the whole
+table), search `a_b` matches literally (not `axb`), search `_` returns
+only the `a_b` user, plain search `1000` still works, the unfiltered
+list still returns everyone, and the source uses `_like_escape` with
+`ESCAPE` in `api_admin_users` with no raw `%{q.lower()}%` pattern left
+in that function (the certificate search still has its own raw pattern,
+fixed separately in item 3) and the file stays LF-only.
+---
+
+## Daily upgrade — 2026-11-30 (IST): certificate page hides the empty "hours" value
+
+`renderCert` in `certificate.html` printed `| N hours` unconditionally,
+so the public `?code=` view (duration unknown, `null`) showed
+"Instructor: … |  hours". The hours part is now rendered only when the
+duration is known and over zero.
+
+Test: scratch-DB smoke test (port 8178,
+`hidden_files/test_learnhub_2026-11-30_item2.py`) — 10 checks: health
+ok, `GET /certificate.html` serves 200, the old unconditional hours line
+is gone and the new conditional is present, a Node render of the shipped
+page with `duration_hours: null` shows the instructor with no dangling
+"| hours", with `12` shows "| 12 hours", with `0` shows no hours, the
+snapshot touches no `backend/app.py`, and the file stays LF-only.
