@@ -2425,8 +2425,10 @@ class LearnHubHandler(BaseHTTPRequestHandler):
         conn = db()
         where, args = "", []
         if q:
-            where = "WHERE LOWER(name) LIKE ? OR LOWER(email) LIKE ?"
-            args = [f"%{q.lower()}%", f"%{q.lower()}%"]
+            where = ("WHERE LOWER(name) LIKE ? ESCAPE '\\'"
+                     " OR LOWER(email) LIKE ? ESCAPE '\\'")
+            args = [f"%{_like_escape(q.lower())}%",
+                    f"%{_like_escape(q.lower())}%"]
         total = conn.execute(
             f"SELECT COUNT(*) FROM users {where}", args).fetchone()[0]
         rows = conn.execute(
