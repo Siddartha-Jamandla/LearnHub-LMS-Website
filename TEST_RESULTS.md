@@ -737,3 +737,31 @@ returns both, searching the full code works, the source uses
 `api_admin_certificates` with no raw `f"%{q.lower()}%"` pattern left,
 the admin-user fix from item 1 is still present, and the file stays
 LF-only.
+
+
+---
+
+## Daily upgrade — 2026-12-01 (IST): completed lessons stay marked as completed (LH4)
+
+The course page rendered every lesson with an active "Mark as complete"
+button even after a reload, because `GET /api/courses/:id/lessons`
+carried no completion state — a finished lesson looked unfinished and
+could be clicked again. Each lesson now carries `completed` (true when
+the signed-in learner has a `lesson_progress` row for it; false for
+anonymous callers, via the optional `_auth_user()` so guests still get
+the plain list), and `course-details.html` renders a disabled
+"Completed" button for those lessons — the same state the page already
+sets right after a successful click. The tasks endpoint already carried
+a per-lesson `completed` flag; lessons now match it.
+
+Test: `test_learnhub_2026-12-01_item4.py` — scratch-DB smoke test.
+**22/22** checks passed: seed runs, health ok, register + demo-OTP
+verify yields a token, seeded courses list, the course has lessons,
+anonymous callers see `completed: false` throughout, completing the
+first lesson via the API returns 200, the signed-in list then shows
+it `true` and the rest `false` with the flag present on every lesson,
+anonymous callers still see all `false`, the source sets
+`lesson["completed"]` from `lesson_progress` via the optional
+`_auth_user()`, and the real button expression rendered in Node
+gives a disabled "Completed" button for a finished lesson and a
+"Mark as complete" button with `data-lesson-id` otherwise.

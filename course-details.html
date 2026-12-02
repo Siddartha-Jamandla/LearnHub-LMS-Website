@@ -288,7 +288,7 @@
                     (l.is_preview ? " <span class=\"meta\">free preview</span>" : "") +
                     "<br><small><span data-est-minutes=\"" + l.id + "\">" + mins + "</span></small></div>" +
                     "<a class=\"btn btn-primary\" href=\"lesson.html?id=" + l.id + "\">Learn &rarr;</a>" +
-                    "<button type=\"button\" class=\"btn btn-outline\" data-lesson-id=\"" + l.id + "\">Mark as complete</button></div>";
+                    "<button type=\"button\" class=\"btn btn-outline\" " + (l.completed ? "disabled" : "data-lesson-id=\"" + l.id + "\"") + ">" + (l.completed ? "Completed" : "Mark as complete") + "</button></div>";
             }).join("");
             fillEstimatedMinutes(lessons);
             if (window.LearnHubTutor) LearnHubTutor.init({ courseId: Number(courseId) });

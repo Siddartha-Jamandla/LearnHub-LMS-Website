@@ -125,7 +125,7 @@ from `/api/register` or `/api/login`).
 | GET | `/api/health` | - | Service status |
 | GET | `/api/courses` | - | List courses. `?q=`/`?search=` (title/description), `?category=`, `?level=`; sort with `?sort=` (`rating` = avg review rating, `price_asc`, `price_desc`, `newest`; unknown value → 400); paginated via `?page=` & `?per_page=` (max 50). Returns `courses` + `total/page/per_page/pages`. Frontend: `LearnHubAPI.getCourses({sort: "rating"})` passes `sort` straight through |
 | GET | `/api/courses/:id` | - | One course (includes `avg_rating` + `review_count`) |
-| GET | `/api/courses/:id/lessons` | - | Lessons for a course (each includes `is_preview`: 1 = free preview) |
+| GET | `/api/courses/:id/lessons` | - | Lessons for a course (each includes `is_preview`: 1 = free preview, and `completed` for the signed-in learner) |
 | GET | `/api/courses/:id/progress` | token | Progress summary for an enrolled course: `{course_id, total_lessons, completed_lessons, progress_percent, next_lesson_id, next_lesson_title, certificate_code}` — 404 unknown course, 403 not enrolled; `certificate_code` is null until 100% with a certificate on file |
 | GET | `/api/lessons/:id` | - for previews | Lesson detail/content. Free-preview lessons are public; other lessons need a token **and** enrolment in the course (401/403 otherwise). Includes `content` (teachable explanation HTML, `flowchart` nodes/edges, `video_id`/`video_title`), `quiz_count` and `task_count` |
 | GET | `/api/lessons/:id/quiz` | - for previews | Quiz questions for a lesson — options only, **no answers** (same access rule as the lesson) |

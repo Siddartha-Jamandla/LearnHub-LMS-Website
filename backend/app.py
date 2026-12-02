@@ -1080,6 +1080,9 @@ class LearnHubHandler(BaseHTTPRequestHandler):
                   "message": "Review submitted"}, status=201)
 
     def api_course_lessons(self, course_id):
+        """Lessons for a course; each carries `completed` for the
+        signed-in learner (false for anonymous callers), so the course
+        page can show finished lessons as finished."""
         conn = db()
         course = conn.execute("SELECT id FROM courses WHERE id = ?", (course_id,)).fetchone()
         if not course:
@@ -1090,8 +1093,20 @@ class LearnHubHandler(BaseHTTPRequestHandler):
             "SELECT * FROM lessons WHERE course_id = ? ORDER BY order_index, id",
             (course_id,),
         ).fetchall()
+        lessons = [row_to_dict(r) for r in rows]
+        # Completed flags come from lesson_progress; _auth_user() returns
+        # None (no error) for anonymous callers, so guests still get the
+        # plain list with completed=false throughout.
+        user = self._auth_user()
+        done = set()
+        if user:
+            done = {r["lesson_id"] for r in conn.execute(
+                "SELECT lesson_id FROM lesson_progress WHERE user_id = ?",
+                (user["id"],)).fetchall()}
         conn.close()
-        self._ok({"lessons": [row_to_dict(r) for r in rows]})
+        for lesson in lessons:
+            lesson["completed"] = lesson["id"] in done
+        self._ok({"lessons": lessons})
 
     def api_lesson_get(self, lesson_id):
         """Lesson detail/content.
