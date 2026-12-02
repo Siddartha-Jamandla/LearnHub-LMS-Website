@@ -442,3 +442,15 @@ known duration over zero. The signed-in `?id=` view (which does return a
 duration) is unchanged. Checked first: the course-details and lesson
 pages already show a "free preview" badge on preview lessons, so that
 gap was already closed.
+
+## Daily upgrade — 2026-12-01 (IST): admin certificate search treats wildcards literally
+
+`GET /api/admin/certificates` (`api_admin_certificates`) in
+`backend/app.py` built its `LIKE` patterns straight from the admin's
+query, so `%` and `_` acted as wildcards across the certificate code,
+student name/email and course title — a bare `%` matched every
+certificate issued. The search now reuses the `_like_escape` helper and
+uses `LIKE ? ESCAPE '\'` on all four clauses, so an admin search matches
+the literal text typed. Plain searches are unaffected. Built on top of
+the admin-user search fix (LH1); built 2026-11-30, rebased onto live
+head d0db7180 + LH1 and pushed 2026-12-01.

@@ -2542,10 +2542,11 @@ class LearnHubHandler(BaseHTTPRequestHandler):
         conn = db()
         where, args = "", []
         if q:
-            like = f"%{q.lower()}%"
-            where = ("WHERE LOWER(cf.certificate_code) LIKE ?"
-                     " OR LOWER(u.name) LIKE ? OR LOWER(u.email) LIKE ?"
-                     " OR LOWER(c.title) LIKE ?")
+            like = f"%{_like_escape(q.lower())}%"
+            where = ("WHERE LOWER(cf.certificate_code) LIKE ? ESCAPE '\\'"
+                     " OR LOWER(u.name) LIKE ? ESCAPE '\\'"
+                     " OR LOWER(u.email) LIKE ? ESCAPE '\\'"
+                     " OR LOWER(c.title) LIKE ? ESCAPE '\\'")
             args = [like, like, like, like]
         total = conn.execute(
             f"""SELECT COUNT(*) FROM certificates cf

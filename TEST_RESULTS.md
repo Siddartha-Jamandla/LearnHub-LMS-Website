@@ -715,3 +715,25 @@ is gone and the new conditional is present, a Node render of the shipped
 page with `duration_hours: null` shows the instructor with no dangling
 "| hours", with `12` shows "| 12 hours", with `0` shows no hours, the
 snapshot touches no `backend/app.py`, and the file stays LF-only.
+
+---
+
+## Daily upgrade — 2026-12-01 (IST): admin certificate search treats wildcards literally
+
+The admin certificate search (`GET /api/admin/certificates?q=`)
+interpolated the raw query into `LIKE` patterns on all four searched
+columns, so `%`/`_` acted as wildcards. It now escapes them with the
+shared `_like_escape` helper and `ESCAPE '\'`, making admin searches
+literal.
+
+Test: scratch-DB smoke test (port 8179,
+`hidden_files/test_learnhub_2026-12-01_item3.py`) — 16 checks: health
+ok, 2 users registered and 2 probe certificates seeded (one with code
+`LH-100%_TEST`), search `100%` returns only that certificate, a bare
+`%` returns only it (not the whole table), search `_` matches literally,
+search `PLAIN` still finds the other certificate, the unfiltered list
+returns both, searching the full code works, the source uses
+`_like_escape` with `ESCAPE` on all four columns in
+`api_admin_certificates` with no raw `f"%{q.lower()}%"` pattern left,
+the admin-user fix from item 1 is still present, and the file stays
+LF-only.
