@@ -101,12 +101,15 @@
             return legacyCourses().find((c) => String(c.id) === String(id)) || null;
         },
 
-        async getReviews(courseId) {
+        async getReviews(courseId, params = {}) {
+            // Paginated: {reviews, my_review, total, page, per_page, pages}.
+            // Defaults: page 1, 20 per page (server caps at 50).
             if (await checkApi()) {
-                const d = await request("GET", `/api/courses/${courseId}/reviews`);
-                return d.reviews;
+                const qs = new URLSearchParams(params).toString();
+                const d = await request("GET", `/api/courses/${courseId}/reviews` + (qs ? "?" + qs : ""));
+                return d;
             }
-            return [];
+            return { reviews: [], my_review: null, total: 0, page: 1, per_page: 20, pages: 0 };
         },
 
         async postReview(courseId, rating, comment = "") {

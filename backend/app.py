@@ -1054,19 +1054,56 @@ class LearnHubHandler(BaseHTTPRequestHandler):
 
 
     def api_course_reviews(self, course_id):
+        """Reviews for a course, newest first, paginated.
+
+        ?page= (1-based, default 1), ?per_page= (1..50, default 20).
+        Returns reviews + total/page/per_page/pages. The signed-in
+        caller's own review rides along as `my_review` (null for
+        guests or when they have not reviewed), so the course page's
+        edit/delete form works even when that review sits on a later
+        page than the one being shown.
+        """
+        from urllib.parse import urlparse, parse_qs
+        qs = parse_qs(urlparse(self.path).query)
+        try:
+            page = max(1, int(qs.get("page", ["1"])[0]))
+        except (TypeError, ValueError):
+            page = 1
+        try:
+            per_page = int(qs.get("per_page", ["20"])[0])
+        except (TypeError, ValueError):
+            per_page = 20
+        per_page = max(1, min(50, per_page))
+        user = self._auth_user()
         conn = db()
         course = conn.execute("SELECT id FROM courses WHERE id = ?", (course_id,)).fetchone()
         if not course:
             conn.close()
             self._err(404, "Course not found")
             return
+        total = conn.execute(
+            "SELECT COUNT(*) AS n FROM reviews WHERE course_id = ?",
+            (course_id,)).fetchone()["n"]
         rows = conn.execute(
             """SELECT r.id, r.user_id, r.rating, r.comment, r.created_at, u.name AS user_name
                FROM reviews r JOIN users u ON u.id = r.user_id
-               WHERE r.course_id = ? ORDER BY r.id DESC""",
-            (course_id,)).fetchall()
+               WHERE r.course_id = ? ORDER BY r.id DESC LIMIT ? OFFSET ?""",
+            (course_id, per_page, (page - 1) * per_page)).fetchall()
+        my_review = None
+        if user:
+            mine = conn.execute(
+                """SELECT r.id, r.user_id, r.rating, r.comment, r.created_at,
+                          u.name AS user_name
+                   FROM reviews r JOIN users u ON u.id = r.user_id
+                   WHERE r.course_id = ? AND r.user_id = ?""",
+                (course_id, user["id"])).fetchone()
+            if mine:
+                my_review = row_to_dict(mine)
         conn.close()
-        self._ok({"reviews": [row_to_dict(r) for r in rows]})
+        self._ok({"reviews": [row_to_dict(r) for r in rows],
+                  "my_review": my_review,
+                  "total": total, "page": page, "per_page": per_page,
+                  "pages": (total + per_page - 1) // per_page})
 
     def api_review_add(self):
         user = self._require_user()

@@ -135,7 +135,7 @@ from `/api/register` or `/api/login`).
 | POST | `/api/tasks/:id/complete` | token | Check a task answer `{"answer": "..."}`. `predict`/`fill`/`trace` are auto-checked against the expected value; `fix`/`project` are self-checked (any non-empty submission completes and returns the model answer for comparison). Returns `{correct, completed, expected, answer, hint}` |
 | GET | `/api/courses/:id/learn-progress` | token | Per-lesson quiz best score + tasks done/total for an enrolled course |
 | POST | `/api/tutor` | - | Rule-based tutor chatbot: `{"message", "course_id"?, "lesson_id"?, "context"?}` → `{"reply", "context"}`. Answers come only from the seeded course content — explains topics in simple steps, walks through a lesson's flowchart step by step, quizzes with MCQs (answer with A/B/C/D), gives task hints. Says "I don't know" instead of inventing anything outside the course material |
-| GET | `/api/courses/:id/reviews` | - | Reviews for a course (newest first, with reviewer name) |
+| GET | `/api/courses/:id/reviews` | - | Reviews for a course (newest first, with reviewer name), paginated via `?page=` & `?per_page=` (default 20, max 50); returns `reviews` + `total/page/per_page/pages` and `my_review` (the signed-in caller's own review, null for guests) |
 | POST | `/api/reviews` | token | `{course_id, rating (1-5), comment?}` → 201. Must be enrolled; one review per user per course |
 | POST | `/api/register` | - | `{name, email, password}` → token |
 | POST | `/api/login` | - | `{email, password}` → token |

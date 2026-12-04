@@ -140,6 +140,7 @@
         <h2>Reviews</h2>
         <p id="courseAvgLine"><small>Loading reviews…</small></p>
         <div id="reviewsList"></div>
+        <div id="moreReviewsWrap"></div>
         <div id="reviewFormWrap"></div>
     </div>
 </section>
@@ -436,17 +437,70 @@
         } catch (e) { enrolled = false; }
     }
 
+    var reviewPage = 1, reviewPages = 1;
+    var reviewPerPage = 20;
+
+    function reviewCard(r) {
+        var mine = myReview && r.id === myReview.id;
+        return '<article class="review-card">' +
+            '<p class="review-meta"><strong>' + esc(r.user_name) + "</strong>" +
+            (mine ? ' <span class="meta">Your review</span>' : "") +
+            " · " + esc(fmtDate(r.created_at)) + "</p>" +
+            '<p><span class="review-stars">' + esc(stars(r.rating)) + "</span></p>" +
+            "<p>" + esc(r.comment || "") + "</p>" +
+            (mine ? '<p><button type="button" class="btn btn-outline btn-small" id="editReviewBtn">Edit</button> ' +
+                '<button type="button" class="btn btn-outline btn-small" id="deleteReviewBtn">Delete</button></p>' : "") +
+            "</article>";
+    }
+
+    function wireReviewButtons() {
+        var editBtn = document.getElementById("editReviewBtn");
+        if (editBtn) editBtn.addEventListener("click", function () { renderForm(true); });
+        var delBtn = document.getElementById("deleteReviewBtn");
+        if (delBtn) delBtn.addEventListener("click", deleteReview);
+    }
+
+    function renderMoreBtn() {
+        var wrap = document.getElementById("moreReviewsWrap");
+        if (!wrap) return;
+        if (reviewPage < reviewPages) {
+            wrap.innerHTML = '<button type="button" class="btn btn-outline" id="moreReviewsBtn">Show more reviews</button>';
+            document.getElementById("moreReviewsBtn").addEventListener("click", loadMoreReviews);
+        } else {
+            wrap.innerHTML = "";
+        }
+    }
+
+    async function loadMoreReviews() {
+        var d;
+        try { d = await LearnHubAPI.getReviews(courseId, { page: reviewPage + 1, per_page: reviewPerPage }); }
+        catch (e) { return; }
+        reviewPage = d.page || reviewPage + 1;
+        reviewPages = d.pages || reviewPages;
+        (d.reviews || []).forEach(function (r) {
+            listEl.insertAdjacentHTML("beforeend", reviewCard(r));
+        });
+        wireReviewButtons();
+        renderMoreBtn();
+    }
+
     async function loadReviews() {
         if (!window.LearnHubAPI) { avgEl.innerHTML = "<small>Reviews are unavailable right now.</small>"; return; }
-        var reviews = [];
-        try { reviews = await LearnHubAPI.getReviews(courseId); }
+        var d;
+        try { d = await LearnHubAPI.getReviews(courseId, { page: 1, per_page: reviewPerPage }); }
         catch (e) { avgEl.innerHTML = "<small>Reviews are unavailable right now.</small>"; return; }
+        var reviews = d.reviews || [];
+        reviewPage = d.page || 1;
+        reviewPages = d.pages || 1;
+        // The caller's own review rides along as my_review, so the
+        // edit/delete form works even when it sits on a later page.
+        myReview = d.my_review || null;
         // Real average + count from the single-course endpoint.
         var avg = 0, count = reviews.length;
         try {
-            var d = await LearnHubAPI.getCourse(courseId);
-            avg = d.avg_rating || 0;
-            count = d.review_count != null ? d.review_count : reviews.length;
+            var dc = await LearnHubAPI.getCourse(courseId);
+            avg = dc.avg_rating || 0;
+            count = dc.review_count != null ? dc.review_count : reviews.length;
         } catch (e) {
             if (reviews.length) avg = reviews.reduce(function (a, r) { return a + r.rating; }, 0) / reviews.length;
         }
@@ -458,24 +512,10 @@
             avgEl.innerHTML = "<small>No reviews yet — be the first to review this course.</small>";
             if (ratingLine) ratingLine.innerHTML = "No reviews yet";
         }
-        myReview = myName ? reviews.find(function (r) { return r.user_name === myName; }) || null : null;
-        listEl.innerHTML = reviews.length ? reviews.map(function (r) {
-            var mine = myReview && r.id === myReview.id;
-            return '<article class="review-card">' +
-                '<p class="review-meta"><strong>' + esc(r.user_name) + "</strong>" +
-                (mine ? ' <span class="meta">Your review</span>' : "") +
-                " · " + esc(fmtDate(r.created_at)) + "</p>" +
-                '<p><span class="review-stars">' + esc(stars(r.rating)) + "</span></p>" +
-                "<p>" + esc(r.comment || "") + "</p>" +
-                (mine ? '<p><button type="button" class="btn btn-outline btn-small" id="editReviewBtn">Edit</button> ' +
-                    '<button type="button" class="btn btn-outline btn-small" id="deleteReviewBtn">Delete</button></p>' : "") +
-                "</article>";
-        }).join("") : "<p>No reviews yet.</p>";
+        listEl.innerHTML = reviews.length ? reviews.map(reviewCard).join("") : "<p>No reviews yet.</p>";
         renderForm();
-        var editBtn = document.getElementById("editReviewBtn");
-        if (editBtn) editBtn.addEventListener("click", function () { renderForm(true); });
-        var delBtn = document.getElementById("deleteReviewBtn");
-        if (delBtn) delBtn.addEventListener("click", deleteReview);
+        wireReviewButtons();
+        renderMoreBtn();
     }
 
     function starInput(current) {

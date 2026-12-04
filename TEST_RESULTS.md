@@ -803,3 +803,20 @@ course page shows the waitlist box only while the course is full:
 is refused unless the course is actually full.
 
 Test: `test_learnhub_2026-12-03_item2.py` — scratch-DB smoke test (port 8186). **39/39** checks passed: seed runs, health ok, three users register + demo-OTP verify, unauthenticated waitlist is 401, joining while seats are free is 400, unknown course 404, bad course_id 400, user A enrols and the course fills, B joins at position 1 and C at position 2, re-join and enrolled-join both 409, GET shows each user's position and the course title, B leaves (C moves to 1), leaving again is 404, B re-joins at 2, A unenrolling notifies only C (first in line, link back to the course) and not B, C enrolling into the freed seat removes C from the waitlist and B becomes position 1, and the real boxHtml from course-details.html rendered in Node shows the sign-in prompt to guests, a Join button to signed-in non-waiters, and '#2 on the waitlist' + Leave to a waiter.
+
+
+---
+
+## Daily upgrade — 2026-12-03 (IST): paginated course reviews (LH3)
+
+`GET /api/courses/:id/reviews` used to return every review in one
+unbounded list. It now paginates (`?page=` & `?per_page=`, default 20,
+capped at 50) and returns `total/page/per_page/pages`, and the
+signed-in caller's own review rides along as `my_review` so the
+course page's edit/delete form still works when that review sits on a
+later page. The course page loads page 1 and shows a "Show more
+reviews" button while pages remain; the average and count already came
+from `GET /api/courses/:id` (`avg_rating`/`review_count`), so paging
+cannot skew them.
+
+Test: `test_learnhub_2026-12-03_item3.py` — scratch-DB smoke test (port 8187). **32/32** checks passed: seed runs, health ok, a user registers + verifies OTP, enrols and posts a review via the API, 25 newer reviews are seeded directly (ratings 1–5, sum 75), the default page returns 20 of 26 newest-first with pages=2, the user's own (oldest) review is absent from page 1 but rides along as my_review for the signed-in caller (null for guests), page 2 returns the remaining 6 including it, per_page=5 gives 6 pages, per_page=100 caps at 50, page 99 is empty with pages still 2, page=0 clamps to 1, bad page/per_page fall back to 1/20, unknown course is 404, the course payload reports review_count 26 and avg_rating 3.08, and the real reviewCard from course-details.html rendered in Node marks the own review with 'Your review' + Edit/Delete and leaves other reviews plain.
