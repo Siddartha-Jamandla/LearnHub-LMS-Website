@@ -783,3 +783,23 @@ button at 0. Old databases gain the column on startup via
 `_migrate_schema` (same additive pattern as `is_preview`).
 
 Test: `test_learnhub_2026-12-03_item1.py` — scratch-DB smoke test (port 8185). **49/49** checks passed: seed runs, health ok, two users register + demo-OTP verify, admin create rejects max_seats 0/-3/'abc'/10001/true with 400, capped course created with max_seats=1 and uncapped with null, single-course and list payloads report seats_left 1 / null, user A enrols through cart -> checkout -> payment verify and seats_left drops to 0, user B's cart-add then returns 409, the verify race (B checks out while a seat is free, A takes it, B's verify returns 409 and the payment stays pending) passes, admin update raises the cap 1->2 (seats_left 1, B can add to cart) and rejects 0, the uncapped course still enrols fine with seats_left null, and the real seats block from course-details.html rendered in Node gives a disabled 'Course full' button at 0 seats, 'Only 1 seat left' / 'Only 3 seats left' below the threshold, and no line for unlimited or legacy courses.
+
+
+---
+
+## Daily upgrade — 2026-12-03 (IST): course waitlist (LH2)
+
+When a capped course fills up, learners can now join its waitlist
+instead of watching a dead "Course full" button: `POST /api/waitlist`
+(201 with the 1-based queue `position`; 400 while seats are still
+available, 409 when already enrolled or already waiting),
+`GET /api/waitlist` (my entries with position), `DELETE
+/api/waitlist/:courseId` (leave; 404 when not on it). Unenrolling
+frees the seat and notifies the first person in line in-app
+(`waitlist_seat` notification linking back to the course page). The
+course page shows the waitlist box only while the course is full:
+"Join waitlist" for guests (sign-in prompt when logged out), "You're
+#N on the waitlist" + Leave once joined. Builds on LH1's cap — joining
+is refused unless the course is actually full.
+
+Test: `test_learnhub_2026-12-03_item2.py` — scratch-DB smoke test (port 8186). **39/39** checks passed: seed runs, health ok, three users register + demo-OTP verify, unauthenticated waitlist is 401, joining while seats are free is 400, unknown course 404, bad course_id 400, user A enrols and the course fills, B joins at position 1 and C at position 2, re-join and enrolled-join both 409, GET shows each user's position and the course title, B leaves (C moves to 1), leaving again is 404, B re-joins at 2, A unenrolling notifies only C (first in line, link back to the course) and not B, C enrolling into the freed seat removes C from the waitlist and B becomes position 1, and the real boxHtml from course-details.html rendered in Node shows the sign-in prompt to guests, a Join button to signed-in non-waiters, and '#2 on the waitlist' + Leave to a waiter.

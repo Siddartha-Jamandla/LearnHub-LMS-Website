@@ -292,6 +292,15 @@ CREATE INDEX IF NOT EXISTS idx_notifications_user ON notifications(user_id);
         cols = [r["name"] for r in conn.execute("PRAGMA table_info(courses)")]
         if "max_seats" not in cols:
             conn.execute("ALTER TABLE courses ADD COLUMN max_seats INTEGER")
+        conn.execute("""CREATE TABLE IF NOT EXISTS waitlist (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            course_id INTEGER NOT NULL REFERENCES courses(id) ON DELETE CASCADE,
+            created_at TEXT NOT NULL DEFAULT (datetime('now')),
+            UNIQUE (user_id, course_id)
+        )""")
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_waitlist_course"
+                     " ON waitlist(course_id)")
         conn.commit()
     except Exception as e:
         print(f"[learnhub] max_seats migration skipped: {e!r}")
@@ -830,6 +839,9 @@ class LearnHubHandler(BaseHTTPRequestHandler):
             ("GET",    r"^/api/wishlist$",               self.api_wishlist_get),
             ("POST",   r"^/api/wishlist$",               self.api_wishlist_add),
             ("DELETE", r"^/api/wishlist/(\d+)$",         self.api_wishlist_del),
+            ("GET",    r"^/api/waitlist$",               self.api_waitlist_get),
+            ("POST",   r"^/api/waitlist$",               self.api_waitlist_add),
+            ("DELETE", r"^/api/waitlist/(\d+)$",         self.api_waitlist_del),
             # -- ULTIMATE LMS: search, stats, instructors, exams, --------
             # -- notifications, reviews mgmt, admin roles / exports -----
             ("GET",    r"^/api/search$",                self.api_search),
@@ -3223,6 +3235,19 @@ class LearnHubHandler(BaseHTTPRequestHandler):
                      SELECT id FROM lessons WHERE course_id = ?)""",
             (user["id"], course_id))
         conn.execute("DELETE FROM enrollments WHERE id = ?", (enrollment["id"],))
+        # Waitlist: a freed seat goes to the first person waiting — nudge
+        # them (they stay on the list until they enrol or leave it).
+        first = conn.execute(
+            """SELECT user_id FROM waitlist WHERE course_id = ?
+               ORDER BY id ASC LIMIT 1""", (course_id,)).fetchone()
+        if first:
+            title_row = conn.execute(
+                "SELECT title FROM courses WHERE id = ?", (course_id,)).fetchone()
+            title = title_row["title"] if title_row else "a course"
+            _notify_user(conn, first["user_id"], "waitlist_seat",
+                         "A seat opened up",
+                         f"A seat opened up in '{title}' — enrol now before it fills again.",
+                         f"/course-details.html?id={course_id}")
         conn.commit()
         conn.close()
         self._ok({"message": "Unenrolled from course",
@@ -3349,6 +3374,104 @@ class LearnHubHandler(BaseHTTPRequestHandler):
             self._err(404, "Course not in wishlist")
             return
         self._ok({"message": "Removed from wishlist"})
+
+    # -- waitlist ------------------------------------------------------
+    def _course_is_full(self, conn, course_id):
+        """True when the course has a cap and enrolments reached it."""
+        row = conn.execute("SELECT max_seats FROM courses WHERE id = ?",
+                           (course_id,)).fetchone()
+        if not row or row["max_seats"] is None:
+            return False
+        filled = conn.execute(
+            "SELECT COUNT(*) AS n FROM enrollments WHERE course_id = ?",
+            (course_id,)).fetchone()["n"]
+        return filled >= row["max_seats"]
+
+    def _waitlist_position(self, conn, user_id, course_id):
+        """1-based queue position of one waitlisted user for a course."""
+        mine = conn.execute(
+            "SELECT id FROM waitlist WHERE user_id = ? AND course_id = ?",
+            (user_id, course_id)).fetchone()
+        if not mine:
+            return None
+        ahead = conn.execute(
+            "SELECT COUNT(*) AS n FROM waitlist"
+            " WHERE course_id = ? AND id < ?",
+            (course_id, mine["id"])).fetchone()["n"]
+        return ahead + 1
+
+    def api_waitlist_get(self):
+        user = self._require_user()
+        if not user:
+            return
+        conn = db()
+        rows = conn.execute(
+            """SELECT w.course_id, w.created_at, c.title AS course_title,
+                      c.max_seats
+               FROM waitlist w JOIN courses c ON c.id = w.course_id
+               WHERE w.user_id = ? ORDER BY w.id""",
+            (user["id"],)).fetchall()
+        out = []
+        for r in rows:
+            d = row_to_dict(r)
+            d["position"] = self._waitlist_position(conn, user["id"], d["course_id"])
+            out.append(d)
+        conn.close()
+        self._ok({"waitlist": out})
+
+    def api_waitlist_add(self):
+        user = self._require_user()
+        if not user:
+            return
+        body = self._read_json()
+        course_id = _positive_int(body.get("course_id"))
+        if course_id is None:
+            self._err(400, "course_id must be a positive integer")
+            return
+        conn = db()
+        if not conn.execute("SELECT id FROM courses WHERE id = ?",
+                            (course_id,)).fetchone():
+            conn.close()
+            self._err(404, "Course not found")
+            return
+        if conn.execute("SELECT id FROM enrollments WHERE user_id = ? AND course_id = ?",
+                        (user["id"], course_id)).fetchone():
+            conn.close()
+            self._err(409, "Already enrolled in this course")
+            return
+        if conn.execute("SELECT id FROM waitlist WHERE user_id = ? AND course_id = ?",
+                        (user["id"], course_id)).fetchone():
+            conn.close()
+            self._err(409, "Already on the waitlist for this course")
+            return
+        if not self._course_is_full(conn, course_id):
+            conn.close()
+            self._err(400, "Seats are available — enrol directly instead of joining the waitlist")
+            return
+        cur = conn.execute("INSERT INTO waitlist (user_id, course_id) VALUES (?, ?)",
+                           (user["id"], course_id))
+        conn.commit()
+        pos = self._waitlist_position(conn, user["id"], course_id)
+        conn.close()
+        self._ok({"waitlist_id": cur.lastrowid, "course_id": course_id,
+                  "position": pos,
+                  "message": "Added to the waitlist"}, status=201)
+
+    def api_waitlist_del(self, course_id):
+        user = self._require_user()
+        if not user:
+            return
+        conn = db()
+        cur = conn.execute(
+            "DELETE FROM waitlist WHERE user_id = ? AND course_id = ?",
+            (user["id"], course_id))
+        conn.commit()
+        deleted = cur.rowcount
+        conn.close()
+        if not deleted:
+            self._err(404, "Not on the waitlist for this course")
+            return
+        self._ok({"message": "Removed from the waitlist"})
 
     # -- professional LMS: XP / streak / badges / leaderboard ---------
     def _gamification(self, conn, user_id):
@@ -5088,6 +5211,8 @@ class LearnHubHandler(BaseHTTPRequestHandler):
                          (user["id"], pay["course_id"]))
         except sqlite3.IntegrityError:
             pass
+        conn.execute("DELETE FROM waitlist WHERE user_id = ? AND course_id = ?",
+                     (user["id"], pay["course_id"]))
         cur = conn.execute(
             "INSERT INTO orders (user_id, total, status) VALUES (?, ?, 'completed')",
             (user["id"], pay["amount"]))

@@ -739,6 +739,25 @@
         async removeFromWishlist(courseId) {
             return request("DELETE", `/api/wishlist/${courseId}`, null, true);
         },
+
+        /* ---------------- waitlist ---------------- */
+        async getWaitlist() {
+            // My waitlist entries with queue position per course.
+            const d = await request("GET", "/api/waitlist", null, true);
+            return d.waitlist;
+        },
+
+        async joinWaitlist(courseId) {
+            // 201 {position} when the course is full; 400 when seats
+            // are available, 409 when enrolled or already waiting.
+            const d = await request("POST", "/api/waitlist",
+                { course_id: courseId }, true);
+            return d;
+        },
+
+        async leaveWaitlist(courseId) {
+            return request("DELETE", `/api/waitlist/${courseId}`, null, true);
+        },
     };
 
     window.LearnHubAPI = api;

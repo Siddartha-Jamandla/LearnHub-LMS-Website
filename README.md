@@ -146,7 +146,7 @@ from `/api/register` or `/api/login`).
 | DELETE | `/api/cart/:id` | token | Remove cart item |
 | POST | `/api/checkout` | token | Enrol in all cart courses, create order, clear cart |
 | GET | `/api/enrollments` | token | Enrolments with progress — each item is `{id, progress_percent, enrolled_at, course{...}}` where `id` is the enrolment's own id and `course.id` is the course's id (the enrolment id is also what `PUT /api/enrollments/:id/progress` takes) |
-| DELETE | `/api/enrollments/:courseId` | token | Unenrol from a course (404 if not enrolled). Deletes your lesson progress for the course — a later re-enrolment starts fresh — but keeps any already-earned certificate (certificates are permanent) |
+| DELETE | `/api/enrollments/:courseId` | token | Unenrol from a course (404 if not enrolled). Deletes your lesson progress for the course — a later re-enrolment starts fresh — but keeps any already-earned certificate (certificates are permanent). Frees the seat: the first person on the waitlist is notified in-app |
 | PUT | `/api/enrollments/:id/progress` | token | `{progress_percent: 0-100}` |
 | POST | `/api/lessons/:id/complete` | token | Mark a lesson complete; course progress auto-recomputes (idempotent). Includes `certificate {id, certificate_code}` when this completes the course |
 | GET | `/api/certificates` | token | Your certificates of completion (id, certificate_code, course title, issued date), newest first |
@@ -156,6 +156,9 @@ from `/api/register` or `/api/login`).
 | GET | `/api/wishlist` | token | Wishlist items (newest first), each embedding course `id/title/price/level/avg_rating` |
 | POST | `/api/wishlist` | token | `{course_id}` → 201 on new add, 200 + `added:false` on re-add (idempotent); 404 if course missing |
 | DELETE | `/api/wishlist/:courseId` | token | Remove from wishlist (user-scoped); 404 if not present |
+| GET | `/api/waitlist` | token | My waitlist entries: `{course_id, course_title, max_seats, position, created_at}` (position = 1-based queue place) |
+| POST | `/api/waitlist` | token | `{course_id}` → 201 `{position}`. Only when the course is full (400 when seats are available); 409 when already enrolled or already waiting; 404 when the course is missing |
+| DELETE | `/api/waitlist/:courseId` | token | Leave the waitlist (user-scoped); 404 if not on it |
 
 ### Admin API (instructor)
 

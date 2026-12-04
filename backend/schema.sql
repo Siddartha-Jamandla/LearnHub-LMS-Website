@@ -86,6 +86,16 @@ CREATE TABLE IF NOT EXISTS wishlist (
     UNIQUE (user_id, course_id)
 );
 
+CREATE TABLE IF NOT EXISTS waitlist (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    course_id  INTEGER NOT NULL REFERENCES courses(id) ON DELETE CASCADE,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    UNIQUE (user_id, course_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_waitlist_course ON waitlist(course_id);
+
 CREATE INDEX IF NOT EXISTS idx_wishlist_user ON wishlist(user_id);
 
 CREATE INDEX IF NOT EXISTS idx_lessons_course   ON lessons(course_id);

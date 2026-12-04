@@ -103,6 +103,7 @@
         class="container"
         id="courseDetails"
     ></div>
+    <div class="container" id="waitlistBox"></div>
 
 </section>
 
@@ -146,6 +147,61 @@
 <script src="script.js"></script>
 <script src="js/api.js"></script>
 <script src="js/tutor.js"></script>
+
+<script>
+// Course waitlist: shown only when the course is full (seats_left 0).
+// Signed-in learners join / leave; the box shows their queue position.
+(function () {
+    "use strict";
+    var params = new URLSearchParams(window.location.search);
+    var courseId = params.get("id") || 1;
+    var box = document.getElementById("waitlistBox");
+    if (!box || !window.LearnHubAPI) return;
+    var signedIn = !!localStorage.getItem("lh_token");
+
+    function boxHtml(entry) {
+        if (!signedIn) return '<p><a href="login.html" class="btn btn-outline">Sign in to join the waitlist</a></p>';
+        if (!entry) return '<button type="button" class="btn btn-outline" id="joinWaitlistBtn">Join waitlist</button>';
+        return '<p>You are <strong>#' + entry.position + '</strong> on the waitlist.</p>' +
+            '<button type="button" class="btn btn-outline" id="leaveWaitlistBtn">Leave waitlist</button>';
+    }
+
+    async function load() {
+        var course;
+        try { course = await LearnHubAPI.getCourse(courseId); }
+        catch (e) { return; } // course missing / API down: no box
+        if (!course || course.seats_left !== 0) { box.innerHTML = ""; return; }
+        var entry = null;
+        if (signedIn) {
+            try {
+                var mine = await LearnHubAPI.getWaitlist();
+                entry = (mine || []).find(function (w) { return String(w.course_id) === String(courseId); }) || null;
+            } catch (e) { entry = null; }
+        }
+        box.innerHTML = boxHtml(entry);
+        var joinBtn = document.getElementById("joinWaitlistBtn");
+        if (joinBtn) joinBtn.addEventListener("click", async function () {
+            try {
+                var d = await LearnHubAPI.joinWaitlist(courseId);
+                box.innerHTML = boxHtml({ position: d.position });
+                wireLeave();
+            } catch (e) { box.innerHTML = "<p>" + (e.message || "Could not join the waitlist.") + "</p>"; }
+        });
+        wireLeave();
+    }
+    function wireLeave() {
+        var leaveBtn = document.getElementById("leaveWaitlistBtn");
+        if (leaveBtn) leaveBtn.addEventListener("click", async function () {
+            try { await LearnHubAPI.leaveWaitlist(courseId); }
+            catch (e) { /* already gone: fall through to the join state */ }
+            box.innerHTML = boxHtml(null);
+            var joinBtn = document.getElementById("joinWaitlistBtn");
+            if (joinBtn) joinBtn.addEventListener("click", async function () { load(); });
+        });
+    }
+    document.addEventListener("DOMContentLoaded", load);
+})();
+</script>
 
 
 <script>
