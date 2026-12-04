@@ -167,6 +167,19 @@
     }
 
     function render(course, lessons, avgRating, reviewCount) {
+        // Enrollment cap: show seats left, disable Add to cart when full.
+        // Legacy fallback courses carry no seats_left -> no line, cart as-is.
+        var seatsLeft = course.seats_left;
+        var isFull = seatsLeft === 0;
+        var seatsLine = "";
+        if (isFull) {
+            seatsLine = '<p class="seats-line"><strong>Course full</strong> \u2014 join the waitlist below to be notified when a seat opens.</p>';
+        } else if (seatsLeft != null && seatsLeft <= 5) {
+            seatsLine = '<p class="seats-line">Only ' + seatsLeft + ' seat' + (seatsLeft === 1 ? "" : "s") + ' left</p>';
+        }
+        var cartBtn = isFull
+            ? '<button class="btn btn-primary" disabled>Course full</button>'
+            : '<button class="btn btn-primary" onclick="addToCart(' + course.id + ')">Add to cart</button>';
         var rating = (avgRating != null && avgRating > 0)
             ? Number(avgRating).toFixed(1) + " &nbsp;|&nbsp; " + reviewCount + " review" + (reviewCount === 1 ? "" : "s")
             : "No reviews yet";
@@ -187,7 +200,8 @@
             "</div>" +
             '<div class="detail-card">' +
             '<div class="detail-price">' + esc(formatPrice(course.price)) + "</div>" +
-            '<button class="btn btn-primary" onclick="addToCart(' + course.id + ')">Add to cart</button>' +
+            seatsLine +
+            cartBtn +
             '<button class="btn btn-outline" onclick="addToWishlist(' + course.id + ')">Add to wishlist</button>' +
             '<ul class="detail-list">' +
             "<li>" + "<svg class='icon' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z'/><path d='M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z'/></svg>" + " " + (lessons != null ? lessons : "—") + " lessons</li>" +

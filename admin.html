@@ -187,6 +187,7 @@
                                 <div class="form-group"><label>Title *</label><input name="title" required></div>
                                 <div class="form-group"><label>Category</label><input name="category" placeholder="General"></div>
                                 <div class="form-group"><label>Price (INR)</label><input name="price" type="number" min="0" value="0"></div>
+                                <div class="form-group"><label>Max seats (blank = unlimited)</label><input name="max_seats" type="number" min="1" max="10000" placeholder="Unlimited"></div>
                                 <div class="form-group"><label>Instructor</label><input name="instructor"></div>
                                 <div class="form-group"><label>Duration (hours)</label><input name="duration_hours" type="number" min="0" step="0.5" value="0"></div>
                                 <div class="form-group"><label>Level</label><select name="level"><option>Beginner</option><option>Intermediate</option><option>Advanced</option></select></div>
@@ -204,6 +205,7 @@
                                 <div class="form-group"><label>Course ID *</label><input name="id" type="number" min="1" required></div>
                                 <div class="form-group"><label>Title</label><input name="title"></div>
                                 <div class="form-group"><label>Price (INR)</label><input name="price" type="number" min="0"></div>
+                                <div class="form-group"><label>Max seats (blank = no change)</label><input name="max_seats" type="number" min="1" max="10000"></div>
                                 <div class="form-group"><label>Level</label><select name="level"><option value="">(no change)</option><option>Beginner</option><option>Intermediate</option><option>Advanced</option></select></div>
                                 <div class="form-group"><label>Category</label><input name="category"></div>
                                 <div class="form-group"><label>Instructor</label><input name="instructor"></div>
@@ -699,6 +701,7 @@
             f.elements.id.value = course.id;
             f.elements.title.value = course.title || "";
             f.elements.price.value = course.price ?? "";
+            f.elements.max_seats.value = course.max_seats ?? "";
             f.elements.level.value = course.level || "";
             f.elements.category.value = course.category || "";
             f.elements.instructor.value = course.instructor || "";
@@ -728,7 +731,7 @@
         e.preventDefault();
         try {
             const d = await api.adminCreateCourse(getKey(), formFields(e.target,
-                ["title", "description", "category", "price", "instructor", "duration_hours", "level", "image_url"]));
+                ["title", "description", "category", "price", "instructor", "duration_hours", "level", "image_url", "max_seats"]));
             statusEl("courseFormStatus", "Course created (ID " + d.course.id + ").");
             e.target.reset();
             loadCourses();
@@ -739,7 +742,7 @@
         const id = e.target.elements.id.value;
         try {
             await api.adminUpdateCourse(getKey(), id, formFields(e.target,
-                ["title", "price", "level", "description", "category", "instructor", "duration_hours", "image_url"]));
+                ["title", "price", "level", "description", "category", "instructor", "duration_hours", "image_url", "max_seats"]));
             statusEl("courseFormStatus", "Course " + id + " updated.");
             loadCourses();
         } catch (err) { statusEl("courseFormStatus", err.message, true); }

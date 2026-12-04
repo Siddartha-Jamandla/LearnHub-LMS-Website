@@ -765,3 +765,21 @@ anonymous callers still see all `false`, the source sets
 `_auth_user()`, and the real button expression rendered in Node
 gives a disabled "Completed" button for a finished lesson and a
 "Mark as complete" button with `data-lesson-id` otherwise.
+
+
+---
+
+## Daily upgrade — 2026-12-03 (IST): enrollment cap — max_seats (LH1)
+
+Courses can now cap enrolments: `courses.max_seats` (NULL = unlimited,
+1–10000 when set; admin create/update validate it). Both course payloads
+(`GET /api/courses` list and `GET /api/courses/:id`) report `seats_left`
+(null when uncapped, 0 when full). The cap is enforced twice: adding a
+full course to the cart returns 409, and verifying a payment for a course
+that filled up after checkout returns 409 while the payment stays
+pending — so enrolment can never exceed the cap. The course page shows
+"Only N seats left" when 5 or fewer remain and a disabled "Course full"
+button at 0. Old databases gain the column on startup via
+`_migrate_schema` (same additive pattern as `is_preview`).
+
+Test: `test_learnhub_2026-12-03_item1.py` — scratch-DB smoke test (port 8185). **49/49** checks passed: seed runs, health ok, two users register + demo-OTP verify, admin create rejects max_seats 0/-3/'abc'/10001/true with 400, capped course created with max_seats=1 and uncapped with null, single-course and list payloads report seats_left 1 / null, user A enrols through cart -> checkout -> payment verify and seats_left drops to 0, user B's cart-add then returns 409, the verify race (B checks out while a seat is free, A takes it, B's verify returns 409 and the payment stays pending) passes, admin update raises the cap 1->2 (seats_left 1, B can add to cart) and rejects 0, the uncapped course still enrols fine with seats_left null, and the real seats block from course-details.html rendered in Node gives a disabled 'Course full' button at 0 seats, 'Only 1 seat left' / 'Only 3 seats left' below the threshold, and no line for unlimited or legacy courses.

@@ -286,6 +286,15 @@ CREATE INDEX IF NOT EXISTS idx_notifications_user ON notifications(user_id);
         conn.commit()
     except Exception as e:
         print(f"[learnhub] migration skipped: {e!r}")
+    # Enrollment cap (2026-12-03): courses.max_seats (NULL = unlimited).
+    # Same additive pattern as is_preview above.
+    try:
+        cols = [r["name"] for r in conn.execute("PRAGMA table_info(courses)")]
+        if "max_seats" not in cols:
+            conn.execute("ALTER TABLE courses ADD COLUMN max_seats INTEGER")
+        conn.commit()
+    except Exception as e:
+        print(f"[learnhub] max_seats migration skipped: {e!r}")
 
 
 ASSIGNMENT_SEEDS = [
@@ -893,7 +902,9 @@ class LearnHubHandler(BaseHTTPRequestHandler):
         except (TypeError, ValueError):
             per_page = 12
         per_page = max(1, min(50, per_page))
-        sql = "SELECT * FROM courses"
+        sql = ("SELECT courses.*, (SELECT COUNT(*) FROM enrollments"
+               " WHERE enrollments.course_id = courses.id) AS enrolled_count"
+               " FROM courses")
         # Sorting: ?sort= (rating | price_asc | price_desc | newest).
         # Unknown values are rejected with 400. The rating sort uses a
         # correlated subquery (average review rating, unrated = 0) so the
@@ -932,7 +943,14 @@ class LearnHubHandler(BaseHTTPRequestHandler):
             params + [per_page, (page - 1) * per_page],
         ).fetchall()
         conn.close()
-        self._ok({"courses": [row_to_dict(r) for r in rows],
+        courses = []
+        for r in rows:
+            d = row_to_dict(r)
+            enrolled = d.pop("enrolled_count", 0)
+            d["seats_left"] = (None if d.get("max_seats") is None
+                               else max(0, d["max_seats"] - enrolled))
+            courses.append(d)
+        self._ok({"courses": courses,
                   "total": total, "page": page, "per_page": per_page,
                   "pages": (total + per_page - 1) // per_page})
 
@@ -946,10 +964,16 @@ class LearnHubHandler(BaseHTTPRequestHandler):
         stats = conn.execute(
             "SELECT COUNT(*) AS n, ROUND(AVG(rating), 2) AS avg FROM reviews WHERE course_id = ?",
             (course_id,)).fetchone()
+        enrolled = conn.execute(
+            "SELECT COUNT(*) AS n FROM enrollments WHERE course_id = ?",
+            (course_id,)).fetchone()["n"]
         conn.close()
         d = row_to_dict(course)
         d["avg_rating"] = stats["avg"] if stats["avg"] is not None else 0.0
         d["review_count"] = stats["n"]
+        # Enrollment cap: seats_left is null when the course is uncapped.
+        d["seats_left"] = (None if d.get("max_seats") is None
+                           else max(0, d["max_seats"] - enrolled))
         self._ok({"course": d})
 
     def api_course_progress(self, course_id):
@@ -2047,6 +2071,20 @@ class LearnHubHandler(BaseHTTPRequestHandler):
             if price < 0:
                 return None, "price must be >= 0"
             clean["price"] = price
+        if "max_seats" in body:
+            raw = body.get("max_seats")
+            if raw is None or raw == "":
+                clean["max_seats"] = None
+            else:
+                if isinstance(raw, bool):
+                    return None, "max_seats must be a positive integer or null"
+                try:
+                    seats = int(raw)
+                except (TypeError, ValueError):
+                    return None, "max_seats must be a positive integer or null"
+                if seats < 1 or seats > 10000:
+                    return None, "max_seats must be between 1 and 10000"
+                clean["max_seats"] = seats
         if "level" in body:
             level = (body.get("level") or "").strip()
             if level not in self.COURSE_LEVELS:
@@ -2090,15 +2128,16 @@ class LearnHubHandler(BaseHTTPRequestHandler):
                   "instructor": clean.get("instructor", ""),
                   "duration_hours": clean.get("duration_hours", 0.0),
                   "level": clean.get("level", "Beginner"),
-                  "image_url": clean.get("image_url", "")}
+                  "image_url": clean.get("image_url", ""),
+                  "max_seats": clean.get("max_seats")}
         conn = db()
         cur = conn.execute(
             """INSERT INTO courses (title, description, category, price, instructor,
-                                    duration_hours, level, image_url)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+                                    duration_hours, level, image_url, max_seats)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
             (course["title"], course["description"], course["category"],
              course["price"], course["instructor"], course["duration_hours"],
-             course["level"], course["image_url"]))
+             course["level"], course["image_url"], course["max_seats"]))
         admin = self._auth_user()
         _audit(conn, admin["id"] if admin else None, "admin_course_create",
                self._client_ip(), f"created course '{course['title']}'")
@@ -3044,6 +3083,19 @@ class LearnHubHandler(BaseHTTPRequestHandler):
             conn.close()
             self._err(409, "Already enrolled in this course")
             return
+        # Enrollment cap: a full course cannot be added to the cart.
+        # (Payment verify re-checks, so a seat taken between cart-add
+        # and verify is still caught.)
+        cap = conn.execute("SELECT max_seats FROM courses WHERE id = ?",
+                           (course_id,)).fetchone()
+        if cap and cap["max_seats"] is not None:
+            filled = conn.execute(
+                "SELECT COUNT(*) AS n FROM enrollments WHERE course_id = ?",
+                (course_id,)).fetchone()["n"]
+            if filled >= cap["max_seats"]:
+                conn.close()
+                self._err(409, "This course is full — join the waitlist to be notified when a seat opens")
+                return
         try:
             cur = conn.execute("INSERT INTO cart_items (user_id, course_id) VALUES (?, ?)",
                                (user["id"], course_id))
@@ -5013,6 +5065,22 @@ class LearnHubHandler(BaseHTTPRequestHandler):
             conn.close()
             self._err(401, "Invalid payment signature")
             return
+        # Enrollment cap: a seat taken after checkout blocks the verify,
+        # so enrolment can never exceed max_seats. The payment stays
+        # pending (already-enrolled callers are not blocked).
+        already = conn.execute(
+            "SELECT id FROM enrollments WHERE user_id = ? AND course_id = ?",
+            (user["id"], pay["course_id"])).fetchone()
+        cap = conn.execute("SELECT max_seats FROM courses WHERE id = ?",
+                           (pay["course_id"],)).fetchone()
+        if cap and cap["max_seats"] is not None and not already:
+            filled = conn.execute(
+                "SELECT COUNT(*) AS n FROM enrollments WHERE course_id = ?",
+                (pay["course_id"],)).fetchone()["n"]
+            if filled >= cap["max_seats"]:
+                conn.close()
+                self._err(409, "This course is full — join the waitlist to be notified when a seat opens")
+                return
         conn.execute("UPDATE payments SET status = 'paid' WHERE id = ?",
                      (payment_id,))
         try:

@@ -21,6 +21,7 @@ CREATE TABLE IF NOT EXISTS courses (
     duration_hours REAL NOT NULL,
     level          TEXT NOT NULL,             -- Beginner / Intermediate / Advanced
     image_url      TEXT,
+    max_seats      INTEGER,              -- NULL = unlimited seats
     created_at     TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
