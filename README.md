@@ -487,3 +487,14 @@ post/reply, lesson notes, personal notes create/update and admin
 announcement create. Valid requests are unchanged (digit-string
 ratings and numeric OTPs still work; change-password and task
 answers already type-checked and were left as they were).
+
+## Daily upgrade — 2026-12-05 (IST): lazy course-card images, eager detail hero
+
+No course image carried a `loading` attribute, so every card image
+on the home/courses/search grids (and My Courses / Wishlist) loaded
+up front even far below the fold. Card images now use
+`loading="lazy" decoding="async"` (the shared `courseCard` in
+`script.js`, plus the My Courses and both Wishlist templates), while
+the course-detail hero image — the one image above the fold there —
+uses `loading="eager" fetchpriority="high" decoding="async"` so it is
+not deprioritised behind the rest of the page.

@@ -871,3 +871,23 @@ personal-note numeric title / list body / non-object body 400 with
 valid create 201, update with numeric or null body 400 with valid
 update 200, numeric announcement title 400 with valid announcement
 201, and item 1's discussion pagination still intact.
+
+---
+
+## Daily upgrade — 2026-12-05 (IST): lazy course-card images, eager detail hero
+
+Every course image loaded eagerly with no `loading` attribute. Card
+images (`script.js` `courseCard`, My Courses, both Wishlist
+templates) are now `loading="lazy" decoding="async"`; the
+course-detail hero is `loading="eager" fetchpriority="high"
+decoding="async"`.
+
+Test: `test_learnhub_2026-12-05_item3.py` — scratch-DB smoke test
+(port 8193). **14/14** checks passed: seed runs, health ok,
+`script.js` / `course-details.html` / `my-courses.html` /
+`wishlist.html` all serve 200 carrying the new attributes, all 5
+`<img>` sites in the snapshot are covered, `wishlist.html` stays
+CRLF-only with both templates lazy, the real `courseCard` rendered
+in Node carries `loading="lazy" decoding="async"` with src/alt
+intact, and items 1–2 spot-checks (discussion pagination fields,
+numeric tutor message 400, courses list) still pass.

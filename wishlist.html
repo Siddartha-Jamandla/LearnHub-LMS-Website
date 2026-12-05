@@ -198,6 +198,8 @@ async function renderBackendWishlist(container) {
                         <img
                             src="${escHtml(item.image_url || "assets/images/course1.svg")}"
                             alt="${escHtml(item.title)}"
+                            loading="lazy"
+                            decoding="async"
                         >
 
                     </div>
@@ -291,6 +293,8 @@ function renderLegacyWishlist(container) {
                         <img
                             src="${course.image}"
                             alt="${course.title}"
+                            loading="lazy"
+                            decoding="async"
                         >
 
                     </div>

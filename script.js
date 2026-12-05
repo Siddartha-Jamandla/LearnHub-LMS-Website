@@ -621,7 +621,7 @@ function updateNavigation() {
         var badge = opts.badge ? '<span class="course-badge-new">' + esc(opts.badge) + "</span>" : "";
         return '<div class="course-card">' +
             '<div class="course-image">' +
-            '<img src="' + esc(img) + '" alt="' + esc(c.title) + '" onerror="this.style.display=\'none\';">' +
+            '<img src="' + esc(img) + '" alt="' + esc(c.title) + '" loading="lazy" decoding="async" onerror="this.style.display=\'none\';">' +
             '<span class="course-category">' + esc(c.category || "") + "</span>" + badge +
             '<button class="wishlist-btn" onclick="addToWishlist(' + c.id + ')" title="Save to wishlist" aria-label="Save to wishlist">Save</button>' +
             "</div>" +
