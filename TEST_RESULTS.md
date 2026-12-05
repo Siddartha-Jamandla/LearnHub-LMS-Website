@@ -844,3 +844,30 @@ oldest-first, page 99 is empty with pages still 2, per_page=5 gives
 `getDiscussionsPage` with bind-once guards, and the real
 `renderDiscussions` in Node shows question + reply + show-more on
 page 1 of 2 and no show-more button on the last page.
+
+---
+
+## Daily upgrade — 2026-12-05 (IST): non-string JSON fields get a clean 400
+
+Text fields across the learner-facing endpoints were `.strip()`ed
+without a type check, so a numeric/list/object value crashed the
+handler; review ratings accepted `true` as 1 star and truncated
+`4.5` to 4. `_text_field` / `_rating_value` helpers now reject
+wrong-typed values with a 400 JSON error on register, login, OTP
+request/verify, contact, tutor, review add/update, discussion
+post/reply, lesson notes, personal notes and admin announcements.
+
+Test: `test_learnhub_2026-12-05_item2.py` — scratch-DB smoke test
+(port 8192). **35/35** checks passed: seed runs, health ok, numeric
+name / list password / non-object body on register, numeric email on
+login and OTP request, list email on OTP verify, numeric contact
+message and tutor message all 400 with a JSON error, valid contact
+and register still 201, OTP verify issues a token, review rating
+`true`/`4.5`/`"five"` and numeric comment 400, digit-string rating
+`"5"` still 201, review update rating `3.5` and list comment 400
+while a valid update is 200, numeric discussion body and object
+reply body 400 with a valid question 201, numeric lesson note 400,
+personal-note numeric title / list body / non-object body 400 with
+valid create 201, update with numeric or null body 400 with valid
+update 200, numeric announcement title 400 with valid announcement
+201, and item 1's discussion pagination still intact.

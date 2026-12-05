@@ -425,6 +425,40 @@ def _positive_int(value):
     return n if n > 0 else None
 
 
+def _text_field(body, key):
+    """A JSON text field as a stripped string.
+
+    Missing/null -> ""; a present non-string (number, list, object,
+    bool) -> None, so callers can answer 400 instead of crashing on
+    .strip() (a 500 with no JSON error for the client).
+    """
+    value = body.get(key)
+    if value is None:
+        return ""
+    if not isinstance(value, str):
+        return None
+    return value.strip()
+
+
+def _rating_value(value):
+    """A review rating as an int, or None when it is not a whole number.
+
+    Accepts ints and digit strings ("5"); rejects bools (True used to
+    count as a 1-star review) and floats (4.5 used to truncate to 4).
+    Range (1-5) is the caller's check.
+    """
+    if isinstance(value, bool) or isinstance(value, float):
+        return None
+    if isinstance(value, str):
+        value = value.strip()
+        if not re.fullmatch(r"[+-]?\d+", value):
+            return None
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return None
+
+
 def _like_escape(text: str) -> str:
     """Escape a user search term for a SQL LIKE pattern.
 
@@ -1143,14 +1177,19 @@ class LearnHubHandler(BaseHTTPRequestHandler):
         if not user:
             return
         body = self._read_json()
+        if not isinstance(body, dict):
+            self._err(400, "Request body must be a JSON object")
+            return
         course_id = _positive_int(body.get("course_id"))
         if course_id is None:
             self._err(400, "course_id must be a positive integer")
             return
-        comment = (body.get("comment") or "").strip()
-        try:
-            rating = int(body.get("rating"))
-        except (TypeError, ValueError):
+        comment = _text_field(body, "comment")
+        if comment is None:
+            self._err(400, "comment must be text")
+            return
+        rating = _rating_value(body.get("rating"))
+        if rating is None:
             self._err(400, "rating must be an integer 1-5")
             return
         if not 1 <= rating <= 5:
@@ -1678,7 +1717,13 @@ class LearnHubHandler(BaseHTTPRequestHandler):
                "context": {"quiz_question_id": 5, "task_id": 9}}.
         """
         body = self._read_json()
-        message = (body.get("message") or "").strip()
+        if not isinstance(body, dict):
+            self._err(400, "Request body must be a JSON object")
+            return
+        message = _text_field(body, "message")
+        if message is None:
+            self._err(400, "message must be text")
+            return
         if not message:
             self._err(400, "message is required")
             return
@@ -2009,7 +2054,16 @@ class LearnHubHandler(BaseHTTPRequestHandler):
 
     def api_register(self):
         body = self._read_json()
-        name, email, password = (body.get("name") or "").strip(), (body.get("email") or "").strip().lower(), body.get("password") or ""
+        if not isinstance(body, dict):
+            self._err(400, "Request body must be a JSON object")
+            return
+        name = _text_field(body, "name")
+        email = (_text_field(body, "email") or "").lower()
+        password = body.get("password") or ""
+        if name is None or _text_field(body, "email") is None \
+                or not isinstance(password, str):
+            self._err(400, "name, email and password must be text")
+            return
         if not name or not email or not password:
             self._err(400, "name, email and password are required")
             return
@@ -2051,7 +2105,14 @@ class LearnHubHandler(BaseHTTPRequestHandler):
 
     def api_login(self):
         body = self._read_json()
-        email, password = (body.get("email") or "").strip().lower(), body.get("password") or ""
+        if not isinstance(body, dict):
+            self._err(400, "Request body must be a JSON object")
+            return
+        email = (_text_field(body, "email") or "").lower()
+        password = body.get("password") or ""
+        if _text_field(body, "email") is None or not isinstance(password, str):
+            self._err(400, "email and password must be text")
+            return
         if not email or not password:
             self._err(400, "email and password are required")
             return
@@ -3806,10 +3867,17 @@ class LearnHubHandler(BaseHTTPRequestHandler):
         free, stdlib-only site with no mail service configured.
         """
         body = self._read_json()
-        name = (body.get("name") or "").strip()
-        email = (body.get("email") or "").strip().lower()
-        subject = (body.get("subject") or "").strip()
-        message = (body.get("message") or "").strip()
+        if not isinstance(body, dict):
+            self._err(400, "Request body must be a JSON object")
+            return
+        name = _text_field(body, "name")
+        email = (_text_field(body, "email") or "").lower()
+        subject = _text_field(body, "subject")
+        message = _text_field(body, "message")
+        if None in (name, subject, message) \
+                or _text_field(body, "email") is None:
+            self._err(400, "name, email, subject and message must be text")
+            return
         if not name or len(name) > 100:
             self._err(400, "name is required (at most 100 characters)")
             return
@@ -3924,7 +3992,10 @@ class LearnHubHandler(BaseHTTPRequestHandler):
         if not isinstance(body, dict):
             self._err(400, "Request body must be a JSON object")
             return
-        note = (body.get("note") or "").strip()
+        note = _text_field(body, "note")
+        if note is None:
+            self._err(400, "note must be text")
+            return
         if not note:
             self._err(400, "note is required")
             return
@@ -4089,7 +4160,10 @@ class LearnHubHandler(BaseHTTPRequestHandler):
         if not isinstance(body, dict):
             self._err(400, "Request body must be a JSON object")
             return
-        text = (body.get("body") or "").strip()
+        text = _text_field(body, "body")
+        if text is None:
+            self._err(400, "body must be text")
+            return
         if not text:
             self._err(400, "body is required")
             return
@@ -4113,7 +4187,10 @@ class LearnHubHandler(BaseHTTPRequestHandler):
         if not isinstance(body, dict):
             self._err(400, "Request body must be a JSON object")
             return
-        text = (body.get("body") or "").strip()
+        text = _text_field(body, "body")
+        if text is None:
+            self._err(400, "body must be text")
+            return
         if not text:
             self._err(400, "body is required")
             return
@@ -4178,8 +4255,11 @@ class LearnHubHandler(BaseHTTPRequestHandler):
         if not isinstance(body, dict):
             self._err(400, "Request body must be a JSON object")
             return
-        title = (body.get("title") or "").strip()
-        text = (body.get("body") or "").strip()
+        title = _text_field(body, "title")
+        text = _text_field(body, "body")
+        if title is None or text is None:
+            self._err(400, "title and body must be text")
+            return
         if not title:
             self._err(400, "title is required")
             return
@@ -4476,12 +4556,8 @@ class LearnHubHandler(BaseHTTPRequestHandler):
             return
         sets, values = [], []
         if "rating" in body:
-            if isinstance(body.get("rating"), bool):
-                self._err(400, "rating must be an integer 1-5")
-                return
-            try:
-                rating = int(body.get("rating"))
-            except (TypeError, ValueError):
+            rating = _rating_value(body.get("rating"))
+            if rating is None:
                 self._err(400, "rating must be an integer 1-5")
                 return
             if not 1 <= rating <= 5:
@@ -4490,7 +4566,10 @@ class LearnHubHandler(BaseHTTPRequestHandler):
             sets.append("rating = ?")
             values.append(rating)
         if "comment" in body:
-            comment = (body.get("comment") or "").strip()
+            comment = _text_field(body, "comment")
+            if comment is None:
+                self._err(400, "comment must be text")
+                return
             if len(comment) > 2000:
                 self._err(400, "comment is too long (max 2000 characters)")
                 return
@@ -4854,7 +4933,10 @@ class LearnHubHandler(BaseHTTPRequestHandler):
         Rate limit: max 5 requests/hour per email.
         """
         body = self._read_json()
-        email = (body.get("email") or "").strip().lower()
+        if not isinstance(body, dict):
+            self._err(400, "Request body must be a JSON object")
+            return
+        email = (_text_field(body, "email") or "").lower()
         if not email or len(email) > 254 or not re.fullmatch(
                 r"[^@\s]+@[^@\s]+\.[^@\s]+", email):
             self._err(400, "a valid email is required")
@@ -4888,7 +4970,10 @@ class LearnHubHandler(BaseHTTPRequestHandler):
         issued (plus the lh_token cookie for the hidden super-admin page).
         """
         body = self._read_json()
-        email = (body.get("email") or "").strip().lower()
+        if not isinstance(body, dict):
+            self._err(400, "Request body must be a JSON object")
+            return
+        email = (_text_field(body, "email") or "").lower()
         otp = str(body.get("otp") or "").strip()
         if not email or not otp or not re.fullmatch(r"\d{6}", otp):
             self._err(400, "email and a 6-digit OTP are required")
@@ -5016,8 +5101,18 @@ class LearnHubHandler(BaseHTTPRequestHandler):
         if not user:
             return
         body = self._read_json()
-        title = (body.get("title") or "").strip()[:200]
+        if not isinstance(body, dict):
+            self._err(400, "Request body must be a JSON object")
+            return
+        title = _text_field(body, "title")
+        if title is None:
+            self._err(400, "title must be text")
+            return
+        title = title[:200]
         note_body = body.get("body") or ""
+        if not isinstance(note_body, str):
+            self._err(400, "body must be text")
+            return
         if len(note_body) > 20000:
             self._err(400, "note body must be at most 20000 characters")
             return
@@ -5044,6 +5139,9 @@ class LearnHubHandler(BaseHTTPRequestHandler):
         if not user:
             return
         body = self._read_json()
+        if not isinstance(body, dict):
+            self._err(400, "Request body must be a JSON object")
+            return
         conn = db()
         row = conn.execute("SELECT * FROM personal_notes WHERE id = ? AND user_id = ?",
                            (note_id, user["id"])).fetchone()
@@ -5051,8 +5149,20 @@ class LearnHubHandler(BaseHTTPRequestHandler):
             conn.close()
             self._err(404, "Note not found")
             return
-        title = (body.get("title") or row["title"]).strip()[:200] if "title" in body else row["title"]
+        if "title" in body:
+            clean_title = _text_field(body, "title")
+            if clean_title is None:
+                conn.close()
+                self._err(400, "title must be text")
+                return
+            title = (clean_title or row["title"])[:200]
+        else:
+            title = row["title"]
         note_body = body.get("body", row["body"])
+        if not isinstance(note_body, str):
+            conn.close()
+            self._err(400, "body must be text")
+            return
         if len(note_body) > 20000:
             conn.close()
             self._err(400, "note body must be at most 20000 characters")

@@ -472,3 +472,18 @@ posting or showing more can no longer stack duplicate handlers that
 post the same text twice. `LearnHubAPI.getDiscussionsPage(lessonId,
 page)` exposes the paged shape; `getDiscussions` still returns the
 first page's array.
+
+## Daily upgrade — 2026-12-05 (IST): non-string JSON fields get a clean 400
+
+Several learner-facing endpoints assumed text fields were strings and
+called `.strip()` on whatever JSON arrived, so `{"message": 42}`
+crashed the handler instead of returning a JSON error; a review
+rating of `true` silently counted as 1 star and `4.5` truncated to
+4. A shared `_text_field` helper (missing/null → `""`, present
+non-string → rejected) and `_rating_value` (ints and digit strings
+only; bools/floats rejected) now guard register, login, OTP
+request/verify, contact, tutor, review add/update, discussion
+post/reply, lesson notes, personal notes create/update and admin
+announcement create. Valid requests are unchanged (digit-string
+ratings and numeric OTPs still work; change-password and task
+answers already type-checked and were left as they were).
