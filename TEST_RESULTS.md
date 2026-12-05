@@ -820,3 +820,27 @@ from `GET /api/courses/:id` (`avg_rating`/`review_count`), so paging
 cannot skew them.
 
 Test: `test_learnhub_2026-12-03_item3.py` — scratch-DB smoke test (port 8187). **32/32** checks passed: seed runs, health ok, a user registers + verifies OTP, enrols and posts a review via the API, 25 newer reviews are seeded directly (ratings 1–5, sum 75), the default page returns 20 of 26 newest-first with pages=2, the user's own (oldest) review is absent from page 1 but rides along as my_review for the signed-in caller (null for guests), page 2 returns the remaining 6 including it, per_page=5 gives 6 pages, per_page=100 caps at 50, page 99 is empty with pages still 2, page=0 clamps to 1, bad page/per_page fall back to 1/20, unknown course is 404, the course payload reports review_count 26 and avg_rating 3.08, and the real reviewCard from course-details.html rendered in Node marks the own review with 'Your review' + Edit/Delete and leaves other reviews plain.
+
+---
+
+## Daily upgrade — 2026-12-05 (IST): paginated lesson discussions
+
+`GET /api/lessons/:id/discussions` used to return the lesson's whole
+discussion history unbounded. It now paginates top-level questions
+(`?page=`/`?per_page=`, default 20, cap 50, newest first) with
+`total/page/per_page/pages`; replies ride with their question. The
+lesson page shows "Show more questions" while pages remain, and its
+submit handlers bind once so re-renders cannot double-post.
+
+Test: `test_learnhub_2026-12-05_item1.py` — scratch-DB smoke test
+(port 8191). **19/19** checks passed: seed runs, health ok, 25
+questions + 3 replies seeded on a preview lesson, default page
+reports total 25 (questions, not replies) / pages 2 / per_page 20
+with 20 newest-first questions (Q25..Q6), Q25's reply rides along,
+no reply leaks top-level, page 2 returns Q5..Q1 with Q1's replies
+oldest-first, page 99 is empty with pages still 2, per_page=5 gives
+5 pages, per_page=100 caps at 50, page=0/bad per_page fall back to
+1/20, unknown lesson is 404, the lesson page uses
+`getDiscussionsPage` with bind-once guards, and the real
+`renderDiscussions` in Node shows question + reply + show-more on
+page 1 of 2 and no show-more button on the last page.

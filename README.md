@@ -457,3 +457,18 @@ uses `LIKE ? ESCAPE '\'` on all four clauses, so an admin search matches
 the literal text typed. Plain searches are unaffected. Built on top of
 the admin-user search fix (LH1); built 2026-11-30, rebased onto live
 head d0db7180 + LH1 and pushed 2026-12-01.
+
+## Daily upgrade — 2026-12-05 (IST): paginated lesson discussions
+
+`GET /api/lessons/:id/discussions` returned every question and reply
+on a lesson in one unbounded list. It now paginates over top-level
+questions (`?page=` & `?per_page=`, default 20, capped at 50, newest
+question first) and returns `total/page/per_page/pages` — replies
+always ride with their question (oldest first), so a thread is never
+split across pages. The lesson page loads page 1 and shows a "Show
+more questions" button while pages remain; its reply/question submit
+handlers are now bound once (event delegation), so re-rendering after
+posting or showing more can no longer stack duplicate handlers that
+post the same text twice. `LearnHubAPI.getDiscussionsPage(lessonId,
+page)` exposes the paged shape; `getDiscussions` still returns the
+first page's array.

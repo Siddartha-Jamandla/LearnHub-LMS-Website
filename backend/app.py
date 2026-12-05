@@ -4008,37 +4008,75 @@ class LearnHubHandler(BaseHTTPRequestHandler):
         conn.close()
         self._ok({"bookmarks": [row_to_dict(r) for r in rows]})
 
-    def _discussions_tree(self, conn, lesson_id):
+    def _discussions_tree(self, conn, lesson_id, page=1, per_page=20):
+        """One page of top-level questions (newest first), each with
+        its replies oldest first. Returns (threads, total_questions).
+
+        Pagination is over questions, not rows: replies always ride
+        with their question, so a thread is never split across pages
+        and a busy lesson no longer ships its whole history at once.
+        """
+        total = conn.execute(
+            "SELECT COUNT(*) FROM discussions"
+            " WHERE lesson_id = ? AND parent_id IS NULL",
+            (lesson_id,)).fetchone()[0]
         rows = conn.execute(
             """SELECT d.id, d.user_id, d.parent_id, d.body, d.created_at,
                       u.name AS user_name
                FROM discussions d JOIN users u ON u.id = d.user_id
-               WHERE d.lesson_id = ? ORDER BY d.id""",
-            (lesson_id,)).fetchall()
-        items = []
+               WHERE d.lesson_id = ? AND d.parent_id IS NULL
+               ORDER BY d.id DESC LIMIT ? OFFSET ?""",
+            (lesson_id, per_page, (page - 1) * per_page)).fetchall()
+        top = []
         by_id = {}
         for r in rows:
             d = row_to_dict(r)
             d["user_name"] = self._public_name(d.pop("user_name"))
             d["replies"] = []
             by_id[d["id"]] = d
-            items.append(d)
-        top = []
-        for d in items:
-            if d["parent_id"] and d["parent_id"] in by_id:
+            top.append(d)
+        if by_id:
+            marks = ",".join("?" * len(by_id))
+            replies = conn.execute(
+                f"""SELECT d.id, d.user_id, d.parent_id, d.body,
+                           d.created_at, u.name AS user_name
+                    FROM discussions d JOIN users u ON u.id = d.user_id
+                    WHERE d.parent_id IN ({marks}) ORDER BY d.id""",
+                tuple(by_id)).fetchall()
+            for r in replies:
+                d = row_to_dict(r)
+                d["user_name"] = self._public_name(d.pop("user_name"))
+                d["replies"] = []
                 by_id[d["parent_id"]]["replies"].append(d)
-            else:
-                top.append(d)
-        return top
+        return top, total
 
     def api_lesson_discussions_get(self, lesson_id):
+        """GET /api/lessons/:id/discussions — paginated questions.
+
+        ?page= (1-based, default 1), ?per_page= (1..50, default 20),
+        newest question first; returns discussions + total/page/
+        per_page/pages (total counts questions, not replies).
+        """
         lesson, _user = self._lesson_access(lesson_id)
         if not lesson:
             return
+        from urllib.parse import urlparse, parse_qs
+        qs = parse_qs(urlparse(self.path).query)
+        try:
+            page = max(1, int(qs.get("page", ["1"])[0]))
+        except (TypeError, ValueError):
+            page = 1
+        try:
+            per_page = int(qs.get("per_page", ["20"])[0])
+        except (TypeError, ValueError):
+            per_page = 20
+        per_page = max(1, min(50, per_page))
         conn = db()
-        tree = self._discussions_tree(conn, lesson_id)
+        tree, total = self._discussions_tree(conn, lesson_id, page, per_page)
         conn.close()
-        self._ok({"discussions": tree})
+        self._ok({"discussions": tree, "total": total, "page": page,
+                  "per_page": per_page,
+                  "pages": (total + per_page - 1) // per_page})
 
     def api_lesson_discussions_post(self, lesson_id):
         lesson, user = self._lesson_access(lesson_id)

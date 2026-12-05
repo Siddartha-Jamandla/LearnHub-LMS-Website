@@ -609,8 +609,16 @@
         },
 
         async getDiscussions(lessonId) {
-            const d = await request("GET", `/api/lessons/${lessonId}/discussions`);
+            const d = await this.getDiscussionsPage(lessonId, 1);
             return d.discussions;
+        },
+
+        /* One page of lesson questions (newest first, replies ride
+           with their question): {discussions, total, page, per_page,
+           pages}. */
+        async getDiscussionsPage(lessonId, page) {
+            const qs = page && page > 1 ? `?page=${encodeURIComponent(page)}` : "";
+            return request("GET", `/api/lessons/${lessonId}/discussions${qs}`);
         },
 
         async postDiscussion(lessonId, body) {

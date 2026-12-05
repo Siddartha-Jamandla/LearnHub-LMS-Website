@@ -372,39 +372,68 @@
         });
     }
 
-    async function loadDiscussions() {
+    var discItems = [], discPage = 1, discPages = 1;
+
+    function renderDiscussions() {
         var box = document.getElementById("discussBox");
-        var items;
-        try { items = await LearnHubAPI.getDiscussions(lessonId); }
-        catch (e) { box.innerHTML = "<p>Discussion is not available right now: " + esc(e.message) + "</p>"; return; }
         function replyHtml(r) {
             return '<div class="discuss-reply"><strong>' + esc(r.user_name) + '</strong> <small>' + esc((r.created_at || "").slice(0, 10)) + '</small><p>' + esc(r.body) + '</p></div>';
         }
-        box.innerHTML = items.length ? items.map(function (d) {
+        box.innerHTML = (discItems.length ? discItems.map(function (d) {
             return '<div class="discuss-item"><strong>' + esc(d.user_name) + '</strong> <small>' + esc((d.created_at || "").slice(0, 10)) + '</small>' +
                 '<p>' + esc(d.body) + '</p>' +
                 (d.replies || []).map(replyHtml).join("") +
                 '<form class="reply-form" data-discuss-id="' + d.id + '"><input type="text" maxlength="2000" placeholder="Write a reply…" required> <button type="submit" class="btn btn-outline btn-small">Reply</button></form></div>';
-        }).join("") : "<p>No questions yet — be the first to ask.</p>";
-        box.querySelectorAll(".reply-form").forEach(function (f) {
-            f.addEventListener("submit", async function (e) {
+        }).join("") : "<p>No questions yet — be the first to ask.</p>") +
+            (discPage < discPages
+                ? '<button type="button" class="btn btn-outline" id="discussMoreBtn">Show more questions</button>'
+                : "");
+    }
+
+    async function loadDiscussions(page) {
+        page = page || 1;
+        var box = document.getElementById("discussBox");
+        var data;
+        try { data = await LearnHubAPI.getDiscussionsPage(lessonId, page); }
+        catch (e) { box.innerHTML = "<p>Discussion is not available right now: " + esc(e.message) + "</p>"; return; }
+        discItems = page > 1 ? discItems.concat(data.discussions || [])
+                              : (data.discussions || []);
+        discPage = data.page || page;
+        discPages = data.pages || 1;
+        renderDiscussions();
+        // Bind once: re-rendering (post / reply / show-more) must not
+        // stack duplicate submit handlers that post the same text twice.
+        if (!box.dataset.bound) {
+            box.dataset.bound = "1";
+            box.addEventListener("click", function (e) {
+                if (e.target && e.target.id === "discussMoreBtn") {
+                    loadDiscussions(discPage + 1);
+                }
+            });
+            box.addEventListener("submit", async function (e) {
+                var f = e.target.closest ? e.target.closest(".reply-form") : null;
+                if (!f) return;
                 e.preventDefault();
                 var input = f.querySelector("input");
-                try { await LearnHubAPI.replyDiscussion(f.dataset.discussId, input.value.trim()); loadDiscussions(); }
+                try { await LearnHubAPI.replyDiscussion(f.dataset.discussId, input.value.trim()); loadDiscussions(1); }
                 catch (err) { alert("Could not reply: " + err.message + " (sign in and enrol first)."); }
             });
-        });
-        document.getElementById("discussForm").addEventListener("submit", async function (e) {
-            e.preventDefault();
-            var input = document.getElementById("discussInput");
-            var status = document.getElementById("discussStatus");
-            if (!input.value.trim()) { status.textContent = "Write a question first."; return; }
-            try {
-                await LearnHubAPI.postDiscussion(lessonId, input.value.trim());
-                input.value = ""; status.textContent = "Question posted.";
-                loadDiscussions();
-            } catch (err) { status.textContent = "Could not post: " + err.message; }
-        });
+        }
+        var form = document.getElementById("discussForm");
+        if (!form.dataset.bound) {
+            form.dataset.bound = "1";
+            form.addEventListener("submit", async function (e) {
+                e.preventDefault();
+                var input = document.getElementById("discussInput");
+                var status = document.getElementById("discussStatus");
+                if (!input.value.trim()) { status.textContent = "Write a question first."; return; }
+                try {
+                    await LearnHubAPI.postDiscussion(lessonId, input.value.trim());
+                    input.value = ""; status.textContent = "Question posted.";
+                    loadDiscussions(1);
+                } catch (err) { status.textContent = "Could not post: " + err.message; }
+            });
+        }
     }
 
     async function loadNav(courseId) {
