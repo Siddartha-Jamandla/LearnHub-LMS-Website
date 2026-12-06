@@ -2235,11 +2235,25 @@ class LearnHubHandler(BaseHTTPRequestHandler):
         self._err(403, "Forbidden: sign in as the admin account or provide a valid admin key")
         return False
 
+    @staticmethod
+    def _clean_text(body, field):
+        """Stripped string value, or None when the JSON value is not
+        a string (numbers/lists/objects used to crash .strip() into
+        a 500). Missing/null reads as empty."""
+        value = body.get(field)
+        if value is None:
+            return ""
+        if not isinstance(value, str):
+            return None
+        return value.strip()
+
     def _validate_course(self, body):
         """Return (clean_dict, error). Validates fields present in body."""
         clean, err = {}, None
         if "title" in body:
-            title = (body.get("title") or "").strip()
+            title = self._clean_text(body, "title")
+            if title is None:
+                return None, "title must be a string"
             if not title:
                 return None, "title is required and cannot be empty"
             if len(title) > 200:
@@ -2270,7 +2284,9 @@ class LearnHubHandler(BaseHTTPRequestHandler):
                     return None, "max_seats must be between 1 and 10000"
                 clean["max_seats"] = seats
         if "level" in body:
-            level = (body.get("level") or "").strip()
+            level = self._clean_text(body, "level")
+            if level is None:
+                return None, "level must be a string"
             if level not in self.COURSE_LEVELS:
                 return None, f"level must be one of: {', '.join(self.COURSE_LEVELS)}"
             clean["level"] = level
@@ -2278,7 +2294,9 @@ class LearnHubHandler(BaseHTTPRequestHandler):
                       "instructor": 100, "image_url": 2000}
         for f in ("description", "category", "instructor", "image_url"):
             if f in body:
-                value = (body.get(f) or "").strip()
+                value = self._clean_text(body, f)
+                if value is None:
+                    return None, f"{f} must be a string"
                 if len(value) > _TEXT_CAPS[f]:
                     return None, f"{f} must be at most {_TEXT_CAPS[f]} characters"
                 clean[f] = value
@@ -2389,15 +2407,24 @@ class LearnHubHandler(BaseHTTPRequestHandler):
         if not self._require_admin():
             return
         body = self._read_json()
-        title = (body.get("title") or "").strip()
+        title = self._clean_text(body, "title")
+        if title is None:
+            self._err(400, "title must be a string")
+            return
         if not title:
             self._err(400, "title is required")
             return
         if len(title) > 200:
             self._err(400, "title must be at most 200 characters")
             return
-        content_url = (body.get("content_url") or body.get("body")
-                       or body.get("content") or "").strip()
+        content_url = ""
+        for f in ("content_url", "body", "content"):
+            if body.get(f):
+                content_url = self._clean_text(body, f)
+                if content_url is None:
+                    self._err(400, f"{f} must be a string")
+                    return
+                break
         if not content_url:
             self._err(400, "content_url (or body) is required")
             return
@@ -2446,7 +2473,10 @@ class LearnHubHandler(BaseHTTPRequestHandler):
         body = self._read_json()
         clean = {}
         if "title" in body:
-            title = (body.get("title") or "").strip()
+            title = self._clean_text(body, "title")
+            if title is None:
+                self._err(400, "title must be a string")
+                return
             if not title:
                 self._err(400, "title cannot be empty")
                 return
@@ -2456,7 +2486,10 @@ class LearnHubHandler(BaseHTTPRequestHandler):
             clean["title"] = title
         for f in ("content_url", "body", "content"):
             if f in body:
-                value = (body.get(f) or "").strip()
+                value = self._clean_text(body, f)
+                if value is None:
+                    self._err(400, f"{f} must be a string")
+                    return
                 if len(value) > 2000:
                     self._err(400, "content_url must be at most 2000 characters")
                     return
