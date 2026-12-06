@@ -1700,3 +1700,15 @@ p, li { font-weight: 400; }
 .course-rating { color: var(--muted); font-family: var(--mono); font-size: 13px; }
 .review-stars { color: var(--text); }
 .star-input button.on { color: var(--primary); }
+
+/* Reduced motion: learners who ask their OS for less animation get
+   instant state changes instead of transitions/animations, and no
+   smooth scrolling. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

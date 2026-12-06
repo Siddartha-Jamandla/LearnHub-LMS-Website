@@ -895,3 +895,5 @@ numeric tutor message 400, courses list) still pass.
 - 2026-12-06: static files now send ETag + Last-Modified + Cache-Control (HTML no-cache, css/js/images/fonts public max-age=3600) and answer 304 to If-None-Match / If-Modified-Since revalidation.
 
 - 2026-12-06: admin course/lesson editors reject non-string JSON text fields (title, level, description, category, instructor, image_url, content_url/body/content) with a clean 400 via _clean_text instead of crashing .strip() into a 500.
+
+- 2026-12-06: prefers-reduced-motion CSS block in style.css — animations/transitions collapse to instant and smooth scrolling is disabled for learners who request reduced motion.
