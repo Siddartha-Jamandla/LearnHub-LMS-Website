@@ -26,6 +26,7 @@ import re
 import secrets
 import sqlite3
 import time
+from email.utils import formatdate, parsedate_to_datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, unquote
 
@@ -791,15 +792,55 @@ class LearnHubHandler(BaseHTTPRequestHandler):
         ctype = mimetypes.guess_type(full_path)[0] or "application/octet-stream"
         if full_path.endswith(".svg"):
             ctype = "image/svg+xml"
+        # Cache validators: HTML revalidates so deploys show at once,
+        # assets cache for an hour and revalidate cheaply via ETag.
+        stat = os.stat(full_path)
+        etag = f'"{stat.st_mtime_ns:x}-{stat.st_size:x}"'
+        ext = os.path.splitext(full_path)[1].lower()
+        if ext in (".css", ".js", ".jpg", ".jpeg", ".png", ".gif",
+                   ".svg", ".webp", ".ico", ".woff", ".woff2"):
+            cache_control = "public, max-age=3600"
+        else:
+            cache_control = "no-cache"
+        if self._not_modified(etag, stat.st_mtime):
+            self.send_response(304)
+            self._cors()
+            self.send_header("ETag", etag)
+            self.send_header("Cache-Control", cache_control)
+            self._security_headers()
+            self.end_headers()
+            return
         with open(full_path, "rb") as f:
             data = f.read()
         self.send_response(200)
         self._cors()
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(data)))
+        self.send_header("ETag", etag)
+        self.send_header("Last-Modified",
+                         formatdate(stat.st_mtime, usegmt=True))
+        self.send_header("Cache-Control", cache_control)
         self._security_headers()
         self.end_headers()
         self.wfile.write(data)
+
+    def _not_modified(self, etag, mtime):
+        """True when the client's cached copy is still current.
+        If-None-Match wins when present (exact tag or '*'); otherwise
+        fall back to If-Modified-Since at one-second precision.
+        A garbled date is ignored."""
+        inm = self.headers.get("If-None-Match", "")
+        if inm:
+            tags = [t.strip().removeprefix("W/") for t in inm.split(",")]
+            return etag in tags or "*" in tags
+        ims = self.headers.get("If-Modified-Since", "")
+        if ims:
+            try:
+                since = parsedate_to_datetime(ims).timestamp()
+            except (TypeError, ValueError, OverflowError):
+                return False
+            return int(mtime) <= int(since)
+        return False
 
     # -- API -----------------------------------------------------------
     def _route_api(self, method, path):

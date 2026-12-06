@@ -891,3 +891,5 @@ CRLF-only with both templates lazy, the real `courseCard` rendered
 in Node carries `loading="lazy" decoding="async"` with src/alt
 intact, and items 1–2 spot-checks (discussion pagination fields,
 numeric tutor message 400, courses list) still pass.
+
+- 2026-12-06: static files now send ETag + Last-Modified + Cache-Control (HTML no-cache, css/js/images/fonts public max-age=3600) and answer 304 to If-None-Match / If-Modified-Since revalidation.
