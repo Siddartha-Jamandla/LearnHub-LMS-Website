@@ -901,3 +901,5 @@ numeric tutor message 400, courses list) still pass.
 - 2026-12-28: skip-link + main landmark (id=main-content, tabindex=-1) on the 5 public pages (index, courses, about, contact, faq); focus-visible styling in style.css, matching ShopEase.
 
 - 2026-12-28: gzip compression for JSON API responses and static text assets (Accept-Encoding aware, 512-byte floor, Vary header), matching ShopEase.
+
+- 2026-12-28: canonical links on courses/about/contact/faq plus meta description and og:title/description/type on about/contact/faq, matching the homepage; stops query-string variants being indexed as duplicates.
