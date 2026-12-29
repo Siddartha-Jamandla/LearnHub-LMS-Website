@@ -1712,3 +1712,27 @@ p, li { font-weight: 400; }
     scroll-behavior: auto !important;
   }
 }
+
+/* Skip link: first tab stop on public pages, visible only on focus,
+   so keyboard users can jump past the header/nav to the content. */
+.skip-link {
+    position: absolute;
+    left: 16px;
+    top: -60px;
+    z-index: 2000;
+    padding: 10px 16px;
+    background: var(--dark);
+    color: var(--white);
+    border-radius: 0 0 8px 8px;
+    font-weight: 600;
+    text-decoration: none;
+    transition: top 0.2s ease;
+}
+.skip-link:focus {
+    top: 0;
+    outline: 3px solid var(--primary);
+    outline-offset: 2px;
+}
+main:focus {
+    outline: none;
+}

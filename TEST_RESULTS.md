@@ -897,3 +897,5 @@ numeric tutor message 400, courses list) still pass.
 - 2026-12-06: admin course/lesson editors reject non-string JSON text fields (title, level, description, category, instructor, image_url, content_url/body/content) with a clean 400 via _clean_text instead of crashing .strip() into a 500.
 
 - 2026-12-06: prefers-reduced-motion CSS block in style.css — animations/transitions collapse to instant and smooth scrolling is disabled for learners who request reduced motion.
+
+- 2026-12-28: skip-link + main landmark (id=main-content, tabindex=-1) on the 5 public pages (index, courses, about, contact, faq); focus-visible styling in style.css, matching ShopEase.
