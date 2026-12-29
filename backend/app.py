@@ -14,6 +14,7 @@ Env vars (see backend/.env.example):
 """
 
 import csv
+import gzip
 import hashlib
 import hmac
 from datetime import date, timedelta
@@ -549,11 +550,24 @@ class LearnHubHandler(BaseHTTPRequestHandler):
         self.send_header("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")
         self.send_header("Access-Control-Allow-Headers", "Content-Type, Authorization")
 
+    def _gzip_if_accepted(self, body):
+        """Return (body, gzipped?) — compress sizable text payloads
+        when the client advertises gzip. Small bodies stay identity:
+        gzip framing would cost more than it saves."""
+        accept = self.headers.get("Accept-Encoding", "")
+        if len(body) > 512 and "gzip" in accept.lower():
+            return gzip.compress(body, compresslevel=6), True
+        return body, False
+
     def _json(self, status: int, payload):
-        body = json.dumps(payload).encode()
+        body, gzipped = self._gzip_if_accepted(
+            json.dumps(payload).encode())
         self.send_response(status)
         self._cors()
         self.send_header("Content-Type", "application/json")
+        if gzipped:
+            self.send_header("Content-Encoding", "gzip")
+            self.send_header("Vary", "Accept-Encoding")
         self.send_header("Content-Length", str(len(body)))
         self._security_headers()
         # Admin / course data must reflect instantly - never cache it.
@@ -812,9 +826,17 @@ class LearnHubHandler(BaseHTTPRequestHandler):
             return
         with open(full_path, "rb") as f:
             data = f.read()
+        # Compress text assets only; images/fonts are already dense.
+        gzipped = False
+        if ext in (".html", ".css", ".js", ".json", ".xml", ".txt",
+                   ".svg", ".md"):
+            data, gzipped = self._gzip_if_accepted(data)
         self.send_response(200)
         self._cors()
         self.send_header("Content-Type", ctype)
+        if gzipped:
+            self.send_header("Content-Encoding", "gzip")
+            self.send_header("Vary", "Accept-Encoding")
         self.send_header("Content-Length", str(len(data)))
         self.send_header("ETag", etag)
         self.send_header("Last-Modified",
