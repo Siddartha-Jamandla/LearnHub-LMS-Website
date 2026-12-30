@@ -559,7 +559,7 @@ class LearnHubHandler(BaseHTTPRequestHandler):
             return gzip.compress(body, compresslevel=6), True
         return body, False
 
-    def _json(self, status: int, payload):
+    def _json(self, status: int, payload, retry_after=None):
         body, gzipped = self._gzip_if_accepted(
             json.dumps(payload).encode())
         self.send_response(status)
@@ -569,6 +569,8 @@ class LearnHubHandler(BaseHTTPRequestHandler):
             self.send_header("Content-Encoding", "gzip")
             self.send_header("Vary", "Accept-Encoding")
         self.send_header("Content-Length", str(len(body)))
+        if retry_after is not None:
+            self.send_header("Retry-After", str(int(retry_after)))
         self._security_headers()
         # Admin / course data must reflect instantly - never cache it.
         if self.path.startswith("/api/admin") or self.path.startswith("/api/courses"):
@@ -616,8 +618,9 @@ class LearnHubHandler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
-    def _err(self, status: int, message: str):
-        self._json(status, {"ok": False, "error": message})
+    def _err(self, status: int, message: str, retry_after=None):
+        self._json(status, {"ok": False, "error": message},
+                   retry_after=retry_after)
 
     def _read_json(self):
         # _route caches the raw body for auth/checkout writes (see the
@@ -2184,7 +2187,8 @@ class LearnHubHandler(BaseHTTPRequestHandler):
         # Brute-force shield: >=5 failures in 10 min blocks this IP+email.
         blocked_until = _LOGIN_BLOCKS.get((ip, email), 0)
         if blocked_until > now:
-            self._err(429, "Too many failed sign-in attempts - try again in 10 minutes")
+            self._err(429, "Too many failed sign-in attempts - try again in 10 minutes",
+                      retry_after=max(1, int(blocked_until - now)))
             return
         conn = db()
         user = conn.execute("SELECT * FROM users WHERE email = ?", (email,)).fetchone()
@@ -5044,7 +5048,7 @@ class LearnHubHandler(BaseHTTPRequestHandler):
             (email,)).fetchone()["n"]
         if n >= 5:
             conn.close()
-            self._err(429, "Too many OTP requests - try again in an hour")
+            self._err(429, "Too many OTP requests - try again in an hour", retry_after=3600)
             return
         code = f"{secrets.randbelow(900000) + 100000:06d}"
         conn.execute(

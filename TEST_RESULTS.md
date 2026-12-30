@@ -914,3 +914,6 @@ numeric tutor message 400, courses list) still pass.
   certificate, exam, cart, checkout, payment-success, profile,
   wishlist, login, register); sitemap.xml lists the 11 public
   pages instead of only the homepage.
+- 2026-12-30: 429 responses send Retry-After — login lock reports
+  the exact seconds left on the block, OTP hourly cap sends 3600
+  (via _err/_json retry_after), so clients back off correctly.
