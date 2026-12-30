@@ -903,3 +903,9 @@ numeric tutor message 400, courses list) still pass.
 - 2026-12-28: gzip compression for JSON API responses and static text assets (Accept-Encoding aware, 512-byte floor, Vary header), matching ShopEase.
 
 - 2026-12-28: canonical links on courses/about/contact/faq plus meta description and og:title/description/type on about/contact/faq, matching the homepage; stops query-string variants being indexed as duplicates.
+
+- 2026-12-30: skip-to-content link + `id="main-content"` main
+  landmark on 10 app/content pages (dashboard, lesson, notes,
+  certificate, exam, announcements, learning-paths, instructors,
+  help, admin) — keyboard users jump past the header, matching
+  the public pages. Reuses the existing .skip-link CSS.
