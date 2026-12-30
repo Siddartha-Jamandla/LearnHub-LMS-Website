@@ -1,3 +1,22 @@
+# LearnHub - crawlers welcome on public pages; private/app pages
+# and the API stay out of search indexes.
 User-agent: *
 Allow: /
+Disallow: /api/
+Disallow: /admin.html
+Disallow: /super-admin.html
+Disallow: /dashboard.html
+Disallow: /my-courses.html
+Disallow: /lesson.html
+Disallow: /notes.html
+Disallow: /certificate.html
+Disallow: /exam.html
+Disallow: /cart.html
+Disallow: /checkout.html
+Disallow: /payment-success.html
+Disallow: /profile.html
+Disallow: /wishlist.html
+Disallow: /login.html
+Disallow: /register.html
+
 Sitemap: https://learnhubapp.pythonanywhere.com/sitemap.xml

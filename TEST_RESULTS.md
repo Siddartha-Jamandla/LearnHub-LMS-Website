@@ -909,3 +909,8 @@ numeric tutor message 400, courses list) still pass.
   certificate, exam, announcements, learning-paths, instructors,
   help, admin) — keyboard users jump past the header, matching
   the public pages. Reuses the existing .skip-link CSS.
+- 2026-12-30: robots.txt now Disallows the API and 16 private/app
+  pages (admin, super-admin, dashboard, my-courses, lesson, notes,
+  certificate, exam, cart, checkout, payment-success, profile,
+  wishlist, login, register); sitemap.xml lists the 11 public
+  pages instead of only the homepage.
