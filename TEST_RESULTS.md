@@ -922,3 +922,6 @@ numeric tutor message 400, courses list) still pass.
   wrapper on cart, checkout, my-courses, wishlist and profile
   (pages that had no main landmark) — keyboard users jump past
   the header; reuses existing .skip-link CSS.
+- 2026-12-31: same skip-link + main wrapper on course-details,
+  search, login, register and payment-success — every fetched
+  page now has a skip link and a main landmark.
