@@ -917,3 +917,8 @@ numeric tutor message 400, courses list) still pass.
 - 2026-12-30: 429 responses send Retry-After — login lock reports
   the exact seconds left on the block, OTP hourly cap sends 3600
   (via _err/_json retry_after), so clients back off correctly.
+
+- 2026-12-31: skip-to-content link + <main id="main-content">
+  wrapper on cart, checkout, my-courses, wishlist and profile
+  (pages that had no main landmark) — keyboard users jump past
+  the header; reuses existing .skip-link CSS.
