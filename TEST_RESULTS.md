@@ -930,3 +930,8 @@ numeric tutor message 400, courses list) still pass.
   certificate, exam, cart, checkout, profile, wishlist,
   payment-success, admin, login, register), matching robots.txt
   Disallow so crawlers that ignore robots still drop them.
+
+- 2027-01-01: flagship-track fallback card in script.js now escapes
+  course title/description and the track label via new lhEscapeHtml()
+  and coerces the course id to a number before innerHTML — the last
+  unescaped catalog interpolation on the homepage (stored-XSS guard).

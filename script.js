@@ -28,6 +28,17 @@
     window.lhWireThemeToggles = wireThemeToggles;
 })();
 
+/* Escape course/admin text before it goes into innerHTML templates
+   (stored-XSS guard, matching ShopEase's escapeHtml). */
+function lhEscapeHtml(value) {
+    return String(value == null ? "" : value)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+}
+
 /* Flagship tracks — the 5 flagship courses, in order, fetched live. */
 var FLAGSHIP_TRACKS = [
     { id: 13, label: "C" },
@@ -52,8 +63,8 @@ async function renderFlagshipTracks(gridId) {
             var c = x.course;
             var card = (window.LearnHubUI && LearnHubUI.courseCard)
                 ? LearnHubUI.courseCard(c)
-                : '<div class="course-card"><div class="course-content"><h3>' + c.title + '</h3><p>' + (c.description || "") + '</p><a class="btn btn-primary btn-small" href="course-details.html?id=' + c.id + '">View Course</a></div></div>';
-            return '<div><span class="flagship-badge">Flagship · ' + x.track.label + '</span>' + card + "</div>";
+                : '<div class="course-card"><div class="course-content"><h3>' + lhEscapeHtml(c.title) + '</h3><p>' + lhEscapeHtml(c.description || "") + '</p><a class="btn btn-primary btn-small" href="course-details.html?id=' + (Number(c.id) || 0) + '">View Course</a></div></div>';
+            return '<div><span class="flagship-badge">Flagship · ' + lhEscapeHtml(x.track.label) + '</span>' + card + "</div>";
         }).join("");
     } catch (e) {
         grid.innerHTML = "<p>Flagship tracks are unavailable right now.</p>";
