@@ -935,3 +935,9 @@ numeric tutor message 400, courses list) still pass.
   course title/description and the track label via new lhEscapeHtml()
   and coerces the course id to a number before innerHTML — the last
   unescaped catalog interpolation on the homepage (stored-XSS guard).
+
+- 2027-01-02: skip-to-content link + <main id="main-content">
+  on terms.html and privacy-policy.html — verified live that these
+  were the last two public pages without them (courses/about/
+  contact/faq/index already had both); reuses existing .skip-link
+  CSS, no noindex (public pages stay indexable).
