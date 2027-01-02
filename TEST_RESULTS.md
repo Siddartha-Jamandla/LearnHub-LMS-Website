@@ -925,3 +925,8 @@ numeric tutor message 400, courses list) still pass.
 - 2026-12-31: same skip-link + main wrapper on course-details,
   search, login, register and payment-success — every fetched
   page now has a skip link and a main landmark.
+- 2026-12-31: <meta name="robots" content="noindex, nofollow">
+  on 14 private/app pages (dashboard, my-courses, lesson, notes,
+  certificate, exam, cart, checkout, profile, wishlist,
+  payment-success, admin, login, register), matching robots.txt
+  Disallow so crawlers that ignore robots still drop them.
